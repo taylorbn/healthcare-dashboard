@@ -1,0 +1,30 @@
+# Python
+__pycache__/
+*.py[oc]
+.venv
+*.egg-info
+
+# Node
+node_modules/
+dist/
+dist-ssr/
+.tanstack/
+
+# Environment
+.env
+.env.*
+!.env.example
+
+# Logs
+*.log
+logs/
+
+# Editors / OS
+.vscode/
+.idea/
+*.sw?
+.DS_Store
+
+# Claude Code local configs
+.claude/
+CLAUDE.local.md
