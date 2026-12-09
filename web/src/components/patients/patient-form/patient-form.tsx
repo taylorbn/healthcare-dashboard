@@ -1,4 +1,5 @@
 import { zodResolver } from '@hookform/resolvers/zod'
+import { useBlocker } from '@tanstack/react-router'
 import { type FormEvent, useRef, useState } from 'react'
 import { type DefaultValues, FormProvider, useForm } from 'react-hook-form'
 
@@ -16,6 +17,7 @@ import { FormFooter, type SubmitError } from './form-footer'
 import type { LabelListHandle } from './label-list-input'
 import { MedicalSection } from './medical-section'
 import { PersonalSection } from './personal-section'
+import { UnsavedChangesDialog } from './unsaved-changes-dialog'
 
 interface PatientFormProps {
   defaultValues: DefaultValues<PatientFormValues>
@@ -48,9 +50,20 @@ export function PatientForm({
   const conditionsRef = useRef<LabelListHandle>(null)
   const allergiesRef = useRef<LabelListHandle>(null)
   // Reading `isDirty` subscribes to it, so `form.formState.isDirty` stays
-  // current for `save` (which may run after a chip commit changed a list).
+  // current for `save` (which may run after a chip commit changed a list)
+  // and for the navigation guard.
   const { isSubmitting } = form.formState
   void form.formState.isDirty
+
+  // Set once leaving is expected (saved, or the patient is gone), so the
+  // guard doesn't question our own navigation.
+  const releasedRef = useRef(false)
+  const hasUnsavedChanges = () => form.formState.isDirty && !releasedRef.current
+  const blocker = useBlocker({
+    shouldBlockFn: hasUnsavedChanges,
+    enableBeforeUnload: hasUnsavedChanges,
+    withResolver: true,
+  })
 
   async function save(values: PatientFormOutput) {
     if (onUnchanged && !form.formState.isDirty) {
@@ -59,6 +72,7 @@ export function PatientForm({
     }
     try {
       const patient = await onSubmit(toPatientWrite(values))
+      releasedRef.current = true
       onSaved(patient)
     } catch (error) {
       showFailure(error)
@@ -84,6 +98,8 @@ export function PatientForm({
     } else if (status === 0) {
       setSubmitError({ kind: 'network' })
     } else if (status === 404) {
+      // Nothing left to save, so nothing to protect.
+      releasedRef.current = true
       setSubmitError({ kind: 'gone' })
     } else if (status >= 400 && status < 500) {
       setSubmitError({ kind: 'rejected', message: (error as ApiError).message })
@@ -117,6 +133,11 @@ export function PatientForm({
           onCancel={onCancel}
         />
       </form>
+      <UnsavedChangesDialog
+        open={blocker.status === 'blocked'}
+        onStay={() => blocker.reset?.()}
+        onLeave={() => blocker.proceed?.()}
+      />
     </FormProvider>
   )
 }

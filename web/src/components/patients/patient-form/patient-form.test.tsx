@@ -383,3 +383,53 @@ describe('edit patient', () => {
     expect(await screen.findByText('Patient not found')).toBeInTheDocument()
   })
 })
+
+describe('unsaved changes', () => {
+  const dialog = () => screen.queryByRole('alertdialog', { name: 'Discard unsaved changes?' })
+
+  it('asks before leaving a changed form, and stays if asked to', async () => {
+    const { user, router } = renderApp('/patients/new')
+    await user.type(await screen.findByLabelText('First name'), 'Jane')
+
+    await user.click(screen.getByRole('button', { name: 'Cancel' }))
+    await user.click(await screen.findByRole('button', { name: 'Keep editing' }))
+
+    await waitFor(() => expect(dialog()).not.toBeInTheDocument())
+    expect(router.state.location.pathname).toBe('/patients/new')
+    expect(screen.getByLabelText('First name')).toHaveValue('Jane')
+  })
+
+  it('leaves when the changes are discarded', async () => {
+    server.use(http.get(apiUrl('/patients'), () => HttpResponse.json(patientPage([]))))
+    const { user, router } = renderApp('/patients/new')
+    await user.type(await screen.findByLabelText('Conditions'), 'Asthma{Enter}')
+
+    const nav = screen.getByRole('navigation', { name: 'Main' })
+    await user.click(within(nav).getByRole('link', { name: 'Patients' }))
+    await user.click(await screen.findByRole('button', { name: 'Discard' }))
+
+    await waitFor(() => expect(router.state.location.pathname).toBe('/patients'))
+  })
+
+  it('lets an untouched form go without asking', async () => {
+    server.use(http.get(apiUrl('/patients'), () => HttpResponse.json(patientPage([]))))
+    const { user, router } = renderApp('/patients/new')
+
+    await user.click(await screen.findByRole('button', { name: 'Cancel' }))
+
+    await waitFor(() => expect(router.state.location.pathname).toBe('/patients'))
+    expect(dialog()).not.toBeInTheDocument()
+  })
+
+  it('does not ask after a successful save', async () => {
+    servePost()
+    serveDetailPage({ patient: CREATED })
+    const { user, router } = renderApp('/patients/new')
+    await fillRequired(user)
+
+    await save(user)
+
+    await waitFor(() => expect(router.state.location.pathname).toBe(`/patients/${CREATED.id}`))
+    expect(dialog()).not.toBeInTheDocument()
+  })
+})
