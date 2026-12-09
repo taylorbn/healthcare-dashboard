@@ -7,6 +7,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Skeleton } from '@/components/ui/skeleton'
 import { notesQueryOptions } from '@/lib/api/notes'
 
+import { NoteComposer } from './note-composer'
 import { NoteItem } from './note-item'
 
 export function NotesPanel({ patientId }: { patientId: string }) {
@@ -19,7 +20,8 @@ export function NotesPanel({ patientId }: { patientId: string }) {
           <h2>Notes{notes && ` (${notes.length})`}</h2>
         </CardTitle>
       </CardHeader>
-      <CardContent>
+      <CardContent className="space-y-6">
+        <NoteComposer patientId={patientId} />
         {isPending ? (
           <div aria-busy="true" aria-label="Loading notes" className="space-y-5">
             {Array.from({ length: 3 }, (_, index) => (
@@ -39,13 +41,13 @@ export function NotesPanel({ patientId }: { patientId: string }) {
           <EmptyState
             icon={NotebookPen}
             title="No notes yet"
-            description="Notes added for this patient appear here, newest first."
+            description="Notes you add appear here, newest first."
           />
         ) : (
           <ol className="space-y-5">
             {notes.map((note) => (
               <li key={note.id}>
-                <NoteItem note={note} />
+                <NoteItem patientId={patientId} note={note} />
               </li>
             ))}
           </ol>

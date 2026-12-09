@@ -2,10 +2,11 @@ import type { Note } from '@/lib/api/notes'
 import { formatDateTime, formatRelative } from '@/lib/format'
 import { cn } from '@/lib/utils'
 
+import { DeleteNoteDialog } from './delete-note-dialog'
 import { NoteContextBadge } from './note-context-badge'
 import { noteElementId } from './note-element-id'
 
-export function NoteItem({ note }: { note: Note }) {
+export function NoteItem({ patientId, note }: { patientId: string; note: Note }) {
   return (
     <article
       id={noteElementId(note.id)}
@@ -24,6 +25,9 @@ export function NoteItem({ note }: { note: Note }) {
         </time>
         <span className="text-xs text-muted-foreground">{formatRelative(note.created_at)}</span>
         <NoteContextBadge appointment={note.appointment} />
+        <div className="ml-auto">
+          <DeleteNoteDialog patientId={patientId} note={note} />
+        </div>
       </header>
       <p className="mt-1.5 text-sm break-words whitespace-pre-wrap">{note.content}</p>
     </article>

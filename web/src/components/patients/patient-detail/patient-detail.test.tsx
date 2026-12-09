@@ -2,9 +2,6 @@ import { screen, waitFor, within } from '@testing-library/react'
 import { http, HttpResponse } from 'msw'
 import { describe, expect, it } from 'vitest'
 
-import type { Note } from '@/lib/api/notes'
-import type { PatientDetail } from '@/lib/api/patients'
-import type { PatientSummary } from '@/lib/api/summary'
 import {
   note,
   noteAppointment,
@@ -13,6 +10,7 @@ import {
   patientPage,
   patientSummary,
 } from '@/test/factories'
+import { serveDetailPage, serverError } from '@/test/detail-page'
 import { renderApp } from '@/test/render'
 import { apiUrl, server } from '@/test/server'
 
@@ -20,29 +18,6 @@ const ID = patientDetail().id
 
 const servePatient = (respond: () => Response) =>
   server.use(http.get(apiUrl('/patients/:id'), respond))
-
-/** Everything the detail page requests, each overridable. */
-function serveDetailPage({
-  patient = patientDetail(),
-  notes = [],
-  summary = patientSummary(),
-}: {
-  patient?: PatientDetail
-  notes?: Note[] | Response
-  summary?: PatientSummary | Response
-} = {}) {
-  servePatient(() => HttpResponse.json(patient))
-  server.use(
-    http.get(apiUrl('/patients/:id/notes'), () =>
-      notes instanceof Response ? notes : HttpResponse.json(notes),
-    ),
-    http.get(apiUrl('/patients/:id/summary'), () =>
-      summary instanceof Response ? summary : HttpResponse.json(summary),
-    ),
-  )
-}
-
-const serverError = () => HttpResponse.json({ detail: 'Database unavailable' }, { status: 503 })
 
 describe('patient detail route', () => {
   it('shows the patient, with breadcrumb and title', async () => {

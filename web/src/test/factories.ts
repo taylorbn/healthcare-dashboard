@@ -1,3 +1,4 @@
+import type { Appointment } from '@/lib/api/appointments'
 import type { Note, NoteAppointment } from '@/lib/api/notes'
 import type { PatientDetail, PatientListItem } from '@/lib/api/patients'
 import type { PatientSummary } from '@/lib/api/summary'
@@ -92,6 +93,19 @@ export function patientSummary(overrides: Partial<PatientSummary> = {}): Patient
     note_count: 0,
     generator: 'template',
     generated_at: '2026-12-09T15:00:00Z',
+    ...overrides,
+  }
+}
+
+/** A GET /patients/{id}/appointments row; linkable (in the past) by default. */
+export function appointment(overrides: Partial<Appointment> = {}): Appointment {
+  sequence += 1
+  return {
+    id: `00000000-0000-4000-b000-${String(sequence).padStart(12, '0')}`,
+    scheduled_at: '2026-11-02T14:00:00Z',
+    reason: 'Annual physical',
+    status: 'completed',
+    linkable: true,
     ...overrides,
   }
 }
