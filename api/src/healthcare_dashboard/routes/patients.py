@@ -3,7 +3,7 @@ from typing import Annotated
 
 from fastapi import APIRouter, Query, Request, Response, status
 
-from healthcare_dashboard.routes.deps import DbSession
+from healthcare_dashboard.routes.deps import DbSession, SummarizerDep
 from healthcare_dashboard.schemas.common import ErrorResponse
 from healthcare_dashboard.schemas.patient import (
     PatientCreate,
@@ -12,7 +12,9 @@ from healthcare_dashboard.schemas.patient import (
     PatientPage,
     PatientUpdate,
 )
+from healthcare_dashboard.schemas.summary import PatientSummary
 from healthcare_dashboard.services import patients as service
+from healthcare_dashboard.services.summary import build_summary
 
 router = APIRouter(prefix="/patients", tags=["patients"])
 
@@ -43,6 +45,20 @@ async def get_patient(db: DbSession, patient_id: uuid.UUID) -> PatientDetail:
     Soft-deleted patients return 404.
     """
     return await service.get_patient(db, patient_id)
+
+
+@router.get("/{patient_id}/summary", summary="Summarize a patient", responses=_NOT_FOUND)
+async def get_patient_summary(
+    db: DbSession, summarizer: SummarizerDep, patient_id: uuid.UUID
+) -> PatientSummary:
+    """A readable overview built from the patient's profile, visits and notes.
+
+    `narrative` is generated from a deterministic template: every sentence
+    states a recorded fact, and free-text notes are not interpreted. The
+    three most recent notes are excerpted in `recent_notes`. Generated on
+    every request (not cached). Soft-deleted patients return 404.
+    """
+    return await build_summary(db, patient_id, summarizer)
 
 
 @router.post("", status_code=status.HTTP_201_CREATED, summary="Create a patient")
