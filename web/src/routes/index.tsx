@@ -1,5 +1,7 @@
 import { createFileRoute } from '@tanstack/react-router'
 
+import { KpiTiles } from '@/components/dashboard/kpi-tiles'
+import { RecentPatients } from '@/components/dashboard/recent-patients'
 import { PageHeader } from '@/components/layout/page-header'
 import { pageTitle } from '@/lib/app'
 
@@ -9,6 +11,16 @@ export const Route = createFileRoute('/')({
   component: DashboardPage,
 })
 
+const TODAY = new Intl.DateTimeFormat(undefined, { dateStyle: 'full' })
+
 function DashboardPage() {
-  return <PageHeader title="Overview" />
+  return (
+    <>
+      <PageHeader title="Overview" description={TODAY.format(new Date())} />
+      <div className="space-y-6">
+        <KpiTiles />
+        <RecentPatients />
+      </div>
+    </>
+  )
 }
