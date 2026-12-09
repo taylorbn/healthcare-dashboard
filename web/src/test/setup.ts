@@ -30,6 +30,11 @@ if (!window.ResizeObserver) {
   }
 }
 
+// Nor the pointer-capture/scroll APIs Radix Select calls when opening.
+Element.prototype.hasPointerCapture ??= () => false
+Element.prototype.releasePointerCapture ??= () => {}
+Element.prototype.scrollIntoView ??= () => {}
+
 // Any request without a handler fails the test, rather than silently hanging.
 beforeAll(() => server.listen({ onUnhandledFrame: 'error' }))
 afterEach(() => {
