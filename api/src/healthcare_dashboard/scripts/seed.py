@@ -3,12 +3,12 @@ import re
 from collections import Counter
 from dataclasses import dataclass
 from datetime import date, datetime, time, timedelta, timezone
-from zoneinfo import ZoneInfo
 
 from faker import Faker
 from sqlalchemy import delete, text
 from sqlalchemy.orm import Session
 
+from healthcare_dashboard.core.config import settings
 from healthcare_dashboard.models import Allergy, Appointment, Condition, Note, Patient
 from healthcare_dashboard.models.appointment import AppointmentStatus
 from healthcare_dashboard.models.patient import BloodType, PatientStatus, patient_mrn_seq
@@ -89,7 +89,6 @@ _AREA_CODE = 518
 
 # Appointments land on weekdays in 15-minute slots during clinic hours
 # (08:00–16:45 local), so schedule views show a realistic spread of times.
-_CLINIC_TZ = ZoneInfo("America/New_York")
 _FIRST_SLOT = time(8, 0)
 _SLOT_MINUTES = 15
 _SLOTS_PER_DAY = 36
@@ -127,7 +126,7 @@ def _clinic_slot(day: date, *, roll_forward: bool) -> datetime:
     weekday = day.weekday()
     if weekday >= 5:
         day += timedelta(days=7 - weekday) if roll_forward else -timedelta(days=weekday - 4)
-    local = datetime.combine(day, _FIRST_SLOT, tzinfo=_CLINIC_TZ) + timedelta(
+    local = datetime.combine(day, _FIRST_SLOT, tzinfo=settings.clinic_timezone) + timedelta(
         minutes=random.randrange(_SLOTS_PER_DAY) * _SLOT_MINUTES
     )
     return local.astimezone(timezone.utc)
@@ -249,7 +248,7 @@ def seed_patients(db: Session, count: int = 200, seed: int = 42) -> None:
     db.execute(text(f"ALTER SEQUENCE {patient_mrn_seq.name} RESTART WITH {patient_mrn_seq.start}"))
     db.commit()
 
-    today = datetime.now(_CLINIC_TZ).date()
+    today = datetime.now(settings.clinic_timezone).date()
     taken_emails: Counter[str] = Counter()
 
     for i in range(count):

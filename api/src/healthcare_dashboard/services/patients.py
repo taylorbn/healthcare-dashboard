@@ -188,6 +188,17 @@ async def soft_delete_patient(db: AsyncSession, patient_id: uuid.UUID) -> None:
     await db.commit()
 
 
+async def require_patient(db: AsyncSession, patient_id: uuid.UUID) -> None:
+    """Raise `NotFoundError` unless the patient exists and isn't soft-deleted.
+
+    The guard for every route nested under a patient, so a deleted patient's
+    notes, appointments and summary disappear along with the patient.
+    """
+    found = await db.scalar(select(Patient.id).where(Patient.id == patient_id, _not_deleted))
+    if found is None:
+        raise NotFoundError("patient", patient_id)
+
+
 async def _load_for_write(
     db: AsyncSession, patient_id: uuid.UUID, *, with_lists: bool = False
 ) -> Patient:
