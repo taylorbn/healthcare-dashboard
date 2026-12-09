@@ -9,7 +9,7 @@ class Settings(BaseSettings):
         "postgresql+psycopg://healthcare:healthcare@localhost:5432/healthcare_dashboard"
     )
     auto_seed: bool = True
-    seed_patient_count: int = 50
+    seed_patient_count: int = 200
     cors_origins: list[str] = ["http://localhost:5173"]
 
 

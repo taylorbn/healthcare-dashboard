@@ -1,6 +1,7 @@
 import random
 import re
 from collections import Counter
+from dataclasses import dataclass
 from datetime import date, datetime, time, timedelta, timezone
 from zoneinfo import ZoneInfo
 
@@ -40,15 +41,50 @@ _ALLERGIES = [
     "Pet Dander",
 ]
 
-_APPOINTMENT_REASONS = [
+# Visits that recur on the patient's rhythm, versus occasional unscheduled ones.
+_ROUTINE_REASONS = [
     "Annual physical",
     "Follow-up visit",
     "Lab review",
     "Medication check",
-    "Acute illness",
-    "Specialist referral",
     "Routine checkup",
 ]
+_EXTRA_REASONS = ["Acute illness", "Specialist referral"]
+_INTAKE_REASON = "New patient intake"
+
+
+@dataclass(frozen=True)
+class _Town:
+    name: str
+    zips: tuple[str, ...]
+    weight: int  # rough population share, so larger cities dominate
+
+
+# One practice's catchment: the NY Capital Region. Real towns and residential
+# ZIPs; street names stay fake.
+_TOWNS = (
+    _Town(
+        "Albany",
+        ("12202", "12203", "12204", "12205", "12206", "12207", "12208", "12209", "12210", "12211"),
+        5,
+    ),
+    _Town("Schenectady", ("12303", "12304", "12305", "12306", "12307", "12308", "12309"), 4),
+    _Town("Troy", ("12180", "12182"), 3),
+    _Town("Saratoga Springs", ("12866",), 2),
+    _Town("Clifton Park", ("12065",), 2),
+    _Town("Latham", ("12110",), 2),
+    _Town("Delmar", ("12054",), 1),
+    _Town("Cohoes", ("12047",), 1),
+    _Town("Ballston Spa", ("12020",), 1),
+    _Town("Rensselaer", ("12144",), 1),
+    _Town("Watervliet", ("12189",), 1),
+    _Town("Guilderland", ("12084",), 1),
+    _Town("East Greenbush", ("12061",), 1),
+    _Town("Glenmont", ("12077",), 1),
+    _Town("Amsterdam", ("12010",), 1),
+)
+_STATE = "NY"
+_AREA_CODE = 518
 
 
 # Appointments land on weekdays in 15-minute slots during clinic hours
@@ -58,8 +94,16 @@ _FIRST_SLOT = time(8, 0)
 _SLOT_MINUTES = 15
 _SLOTS_PER_DAY = 36
 
-_HISTORY_DAYS = 5 * 365
+_MIN_TENURE_DAYS = 30
+_MAX_TENURE_DAYS = 5 * 365
+_MAX_RHYTHM_VISITS = 20
 _UPCOMING_DAYS = 60
+
+# Most active patients keep up with their visit rhythm; the rest have lapsed
+# (last seen 13-36 months ago), which keeps "overdue" meaningful.
+_ENGAGED_SHARE = 0.8
+_LAPSED_DAYS = (395, 1095)
+_INTERVAL_JITTER = (0.8, 1.25)
 
 _PAST_STATUS_WEIGHTS = {
     AppointmentStatus.COMPLETED: 80,
@@ -89,27 +133,83 @@ def _clinic_slot(day: date, *, roll_forward: bool) -> datetime:
     return local.astimezone(timezone.utc)
 
 
-def _build_appointments(today: date) -> list[Appointment]:
-    appointments = []
+def _visit_interval_days(condition_count: int) -> int:
+    """How often a patient is seen: annually when healthy, more often with
+    chronic conditions to manage."""
+    if condition_count == 0:
+        return 365
+    if condition_count == 1:
+        return 180
+    return 105
 
-    # Past dates stop at yesterday so a "completed" visit is never later today.
-    for _ in range(random.randint(2, 10)):
-        day = today - timedelta(days=random.randint(1, _HISTORY_DAYS))
-        appointments.append(
-            Appointment(
-                scheduled_at=_clinic_slot(day, roll_forward=False),
-                status=_weighted_status(_PAST_STATUS_WEIGHTS),
-                reason=random.choice(_APPOINTMENT_REASONS),
-            )
-        )
 
-    if random.random() < 0.6:
+def _upcoming_chance(*, active: bool, engaged: bool, has_conditions: bool) -> float:
+    if not active:
+        return 0.0
+    if not engaged:
+        return 0.1
+    return 0.75 if has_conditions else 0.4
+
+
+def _past_visit(today: date, days_ago: int, reason: str) -> Appointment:
+    return Appointment(
+        scheduled_at=_clinic_slot(today - timedelta(days=days_ago), roll_forward=False),
+        status=_weighted_status(_PAST_STATUS_WEIGHTS),
+        reason=reason,
+    )
+
+
+def _build_appointments(
+    today: date, *, condition_count: int, active: bool
+) -> list[Appointment]:
+    """A visit history that follows the patient's rhythm.
+
+    The patient joined the practice `tenure` days ago and is seen roughly
+    every `interval` days. Engaged patients were seen within the last
+    interval; lapsed ones (and every inactive patient) 13-36 months ago. The
+    history steps back from that last visit to the intake visit, plus a few
+    unscheduled visits. Past dates stop at yesterday, so a "completed" visit
+    is never later today.
+    """
+    tenure = random.randint(_MIN_TENURE_DAYS, _MAX_TENURE_DAYS)
+    interval = _visit_interval_days(condition_count)
+
+    engaged = active and random.random() < _ENGAGED_SHARE
+    last_seen = random.randint(*_LAPSED_DAYS)
+    if not engaged and last_seen > tenure:
+        if active:
+            # Too new to the practice to have lapsed.
+            engaged = True
+        else:
+            last_seen = tenure
+    if engaged:
+        last_seen = random.randint(1, min(interval, tenure))
+
+    rhythm = [last_seen]
+    while len(rhythm) < _MAX_RHYTHM_VISITS:
+        gap = round(interval * random.uniform(*_INTERVAL_JITTER))
+        if rhythm[-1] + gap > tenure:
+            break
+        rhythm.append(rhythm[-1] + gap)
+
+    appointments = [
+        _past_visit(today, days_ago, random.choice(_ROUTINE_REASONS)) for days_ago in rhythm[:-1]
+    ]
+    appointments.append(_past_visit(today, rhythm[-1], _INTAKE_REASON))
+    appointments.extend(
+        _past_visit(today, random.randint(1, tenure), random.choice(_EXTRA_REASONS))
+        for _ in range(random.randint(0, 2))
+    )
+
+    if random.random() < _upcoming_chance(
+        active=active, engaged=engaged, has_conditions=condition_count > 0
+    ):
         day = today + timedelta(days=random.randint(1, _UPCOMING_DAYS))
         appointments.append(
             Appointment(
                 scheduled_at=_clinic_slot(day, roll_forward=True),
                 status=_weighted_status(_UPCOMING_STATUS_WEIGHTS),
-                reason=random.choice(_APPOINTMENT_REASONS),
+                reason=random.choice(_ROUTINE_REASONS),
             )
         )
 
@@ -118,7 +218,7 @@ def _build_appointments(today: date) -> list[Appointment]:
 
 def _phone() -> str:
     # 555-0100 through 555-0199 is the NANP range reserved for fictional use.
-    return f"({random.randint(201, 989)}) 555-01{random.randint(0, 99):02d}"
+    return f"({_AREA_CODE}) 555-01{random.randint(0, 99):02d}"
 
 
 def _email(first_name: str, last_name: str, taken: Counter[str]) -> str:
@@ -130,7 +230,7 @@ def _email(first_name: str, last_name: str, taken: Counter[str]) -> str:
     return f"{local}{suffix}@example.com"
 
 
-def seed_patients(db: Session, count: int = 50, seed: int = 42) -> None:
+def seed_patients(db: Session, count: int = 200, seed: int = 42) -> None:
     """Truncate and re-seed `patients` (and related tables via cascade) with
     `count` reproducible synthetic patients. Safe to re-run."""
     fake = Faker()
@@ -155,7 +255,8 @@ def seed_patients(db: Session, count: int = 50, seed: int = 42) -> None:
     for i in range(count):
         first_name = fake.first_name()
         last_name = fake.last_name()
-        state = fake.state_abbr(include_territories=False, include_freely_associated_states=False)
+        town = random.choices(_TOWNS, weights=[t.weight for t in _TOWNS])[0]
+        status = PatientStatus.ACTIVE if random.random() < 0.9 else PatientStatus.INACTIVE
         patient = Patient(
             first_name=first_name,
             last_name=last_name,
@@ -163,11 +264,11 @@ def seed_patients(db: Session, count: int = 50, seed: int = 42) -> None:
             phone=_phone(),
             email=_email(first_name, last_name, taken_emails),
             address=fake.street_address(),
-            city=fake.city(),
-            state=state,
-            zip_code=fake.zipcode_in_state(state),
+            city=town.name,
+            state=_STATE,
+            zip_code=random.choice(town.zips),
             blood_type=random.choice(list(BloodType)),
-            status=PatientStatus.ACTIVE if random.random() < 0.9 else PatientStatus.INACTIVE,
+            status=status,
         )
 
         for label in random.sample(_CONDITIONS, k=random.randint(0, 3)):
@@ -183,11 +284,17 @@ def seed_patients(db: Session, count: int = 50, seed: int = 42) -> None:
                 Appointment(
                     scheduled_at=_clinic_slot(today + timedelta(days=14), roll_forward=True),
                     status=AppointmentStatus.SCHEDULED,
-                    reason="New patient intake",
+                    reason=_INTAKE_REASON,
                 )
             )
         else:
-            patient.appointments.extend(_build_appointments(today))
+            patient.appointments.extend(
+                _build_appointments(
+                    today,
+                    condition_count=len(patient.conditions),
+                    active=status is PatientStatus.ACTIVE,
+                )
+            )
 
         db.add(patient)
 
