@@ -12,6 +12,7 @@ from healthcare_dashboard.core.config import settings
 from healthcare_dashboard.models import Allergy, Appointment, Condition, Note, Patient
 from healthcare_dashboard.models.appointment import AppointmentStatus
 from healthcare_dashboard.models.patient import BloodType, PatientStatus, patient_mrn_seq
+from healthcare_dashboard.scripts.seed_notes import build_notes
 
 _CONDITIONS = [
     "Hypertension",
@@ -235,6 +236,9 @@ def seed_patients(db: Session, count: int = 200, seed: int = 42) -> None:
     fake = Faker()
     Faker.seed(seed)
     random.seed(seed)
+    # Notes draw from their own generator so they never shift the patient and
+    # appointment data generated from the global one.
+    note_rng = random.Random(seed)
 
     # Bulk `delete()` bypasses ORM cascade, so clear children before parents.
     # Notes reference appointments, so they go first.
@@ -248,7 +252,8 @@ def seed_patients(db: Session, count: int = 200, seed: int = 42) -> None:
     db.execute(text(f"ALTER SEQUENCE {patient_mrn_seq.name} RESTART WITH {patient_mrn_seq.start}"))
     db.commit()
 
-    today = datetime.now(settings.clinic_timezone).date()
+    now = datetime.now(timezone.utc)
+    today = now.astimezone(settings.clinic_timezone).date()
     taken_emails: Counter[str] = Counter()
 
     for i in range(count):
@@ -270,11 +275,10 @@ def seed_patients(db: Session, count: int = 200, seed: int = 42) -> None:
             status=status,
         )
 
-        for label in random.sample(_CONDITIONS, k=random.randint(0, 3)):
-            patient.conditions.append(Condition(label=label))
-
-        for label in random.sample(_ALLERGIES, k=random.randint(0, 2)):
-            patient.allergies.append(Allergy(label=label))
+        conditions = random.sample(_CONDITIONS, k=random.randint(0, 3))
+        allergies = random.sample(_ALLERGIES, k=random.randint(0, 2))
+        patient.conditions = [Condition(label=label) for label in conditions]
+        patient.allergies = [Allergy(label=label) for label in allergies]
 
         if i == 0:
             # Deterministic edge case: only a future scheduled appointment, no
@@ -290,10 +294,18 @@ def seed_patients(db: Session, count: int = 200, seed: int = 42) -> None:
             patient.appointments.extend(
                 _build_appointments(
                     today,
-                    condition_count=len(patient.conditions),
+                    condition_count=len(conditions),
                     active=status is PatientStatus.ACTIVE,
                 )
             )
+
+        patient.notes = build_notes(
+            note_rng,
+            conditions=conditions,
+            allergies=allergies,
+            appointments=patient.appointments,
+            now=now,
+        )
 
         db.add(patient)
 
