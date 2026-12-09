@@ -3,9 +3,11 @@ from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.routing import APIRoute
 from sqlalchemy import select
 
 from healthcare_dashboard.core.config import settings
+from healthcare_dashboard.core.errors import register_exception_handlers
 from healthcare_dashboard.db.session import SessionLocal, engine
 from healthcare_dashboard.models import Patient
 from healthcare_dashboard.scripts.seed import seed_patients
@@ -28,7 +30,19 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     await engine.dispose()
 
 
-app = FastAPI(title="Healthcare Dashboard API", version=API_VERSION, lifespan=lifespan)
+def _operation_id(route: APIRoute) -> str:
+    # Use the handler's name (`list_patients`) as the OpenAPI operationId
+    # instead of FastAPI's path-mangled default, so generated clients read well.
+    return route.name
+
+
+app = FastAPI(
+    title="Healthcare Dashboard API",
+    version=API_VERSION,
+    lifespan=lifespan,
+    generate_unique_id_function=_operation_id,
+)
+register_exception_handlers(app)
 
 app.add_middleware(
     CORSMiddleware,
