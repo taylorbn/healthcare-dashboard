@@ -1,12 +1,19 @@
-import { useSuspenseQuery } from '@tanstack/react-query'
+import { useQueryClient, useSuspenseQuery } from '@tanstack/react-query'
 import { useNavigate } from '@tanstack/react-router'
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { toast } from 'sonner'
 
 import { PageHeader } from '@/components/layout/page-header'
-import { patientQueryOptions, useUpdatePatient } from '@/lib/api/patients'
+import {
+  patientKeys,
+  patientQueryOptions,
+  useDeletePatient,
+  useUpdatePatient,
+} from '@/lib/api/patients'
 import { fromPatient } from '@/lib/patients/patient-form-schema'
+import { usePatientListStore } from '@/store/patient-list'
 
+import { DeletePatientSection } from './patient-form/delete-patient-section'
 import { PatientForm } from './patient-form/patient-form'
 
 export function EditPatientPage({ patientId }: { patientId: string }) {
@@ -16,9 +23,26 @@ export function EditPatientPage({ patientId }: { patientId: string }) {
   // reset what the user is editing.
   const [defaultValues] = useState(() => fromPatient(patient))
   const updatePatient = useUpdatePatient(patientId)
+  const deletePatient = useDeletePatient(patientId)
+  const queryClient = useQueryClient()
   const navigate = useNavigate()
+  // Confirming the delete already confirms leaving: skip the unsaved-changes prompt.
+  const allowLeaveRef = useRef(false)
 
   const toDetail = () => void navigate({ to: '/patients/$patientId', params: { patientId } })
+
+  function deleteAndLeave() {
+    deletePatient.mutate(undefined, {
+      onSuccess: async () => {
+        allowLeaveRef.current = true
+        toast.success('Patient deleted')
+        await navigate({ to: '/patients', search: usePatientListStore.getState().lastSearch })
+        // Only now: removing these while this page was mounted would refetch
+        // them and flash "not found".
+        queryClient.removeQueries({ queryKey: patientKeys.detail(patientId) })
+      },
+    })
+  }
 
   return (
     <>
@@ -41,6 +65,14 @@ export function EditPatientPage({ patientId }: { patientId: string }) {
         }}
         onUnchanged={toDetail}
         onCancel={toDetail}
+        disabled={deletePatient.isPending}
+        canLeave={() => allowLeaveRef.current}
+      />
+      <DeletePatientSection
+        patient={patient}
+        isDeleting={deletePatient.isPending}
+        disabled={updatePatient.isPending}
+        onDelete={deleteAndLeave}
       />
     </>
   )

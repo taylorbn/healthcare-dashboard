@@ -433,3 +433,97 @@ describe('unsaved changes', () => {
     expect(dialog()).not.toBeInTheDocument()
   })
 })
+
+describe('delete patient', () => {
+  const PATIENT = patientDetail()
+  const editPath = `/patients/${PATIENT.id}/edit`
+
+  /** Answer DELETE /patients/:id with `respond`, counting requests. */
+  function serveDelete(respond: () => Response = () => new HttpResponse(null, { status: 204 })) {
+    const calls = { count: 0 }
+    server.use(
+      http.delete(apiUrl('/patients/:id'), () => {
+        calls.count += 1
+        return respond()
+      }),
+      http.get(apiUrl('/patients'), () => HttpResponse.json(patientPage([]))),
+    )
+    return calls
+  }
+
+  const openDialog = async (user: UserEvent) => {
+    await user.click(await screen.findByRole('button', { name: 'Delete patient' }))
+    return screen.findByRole('alertdialog', { name: 'Delete Jane Doe?' })
+  }
+
+  it('does nothing when cancelled', async () => {
+    serveDetailPage({ patient: PATIENT })
+    const calls = serveDelete()
+    const { user, router } = renderApp(editPath)
+
+    const dialog = await openDialog(user)
+    await user.click(within(dialog).getByRole('button', { name: 'Cancel' }))
+
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument())
+    expect(calls.count).toBe(0)
+    expect(router.state.location.pathname).toBe(editPath)
+  })
+
+  it('deletes and returns to the list, without asking about unsaved edits', async () => {
+    serveDetailPage({ patient: PATIENT })
+    const calls = serveDelete()
+    const { user, router } = renderApp(editPath)
+    await user.type(await screen.findByLabelText('City'), ' Heights') // unsaved edit
+
+    const dialog = await openDialog(user)
+    expect(within(dialog).getByText(/MRN100018 will no longer appear/)).toBeInTheDocument()
+    await user.click(within(dialog).getByRole('button', { name: 'Delete patient' }))
+
+    await waitFor(() => expect(router.state.location.pathname).toBe('/patients'))
+    expect(calls.count).toBe(1)
+    expect(await screen.findByText('Patient deleted')).toBeInTheDocument()
+    expect(screen.queryByText('Discard unsaved changes?')).not.toBeInTheDocument()
+  })
+
+  it('forgets the cached patient, so its page now shows not found', async () => {
+    serveDetailPage({ patient: PATIENT })
+    serveDelete()
+    const { user, router } = renderApp(editPath)
+    const dialog = await openDialog(user)
+    await user.click(within(dialog).getByRole('button', { name: 'Delete patient' }))
+    await waitFor(() => expect(router.state.location.pathname).toBe('/patients'))
+    server.use(
+      http.get(apiUrl('/patients/:id'), () =>
+        HttpResponse.json({ detail: 'Patient not found' }, { status: 404 }),
+      ),
+    )
+
+    await router.navigate({ to: '/patients/$patientId', params: { patientId: PATIENT.id } })
+
+    expect(await screen.findByText('Patient not found')).toBeInTheDocument()
+  })
+
+  it('treats an already-deleted patient as deleted', async () => {
+    serveDetailPage({ patient: PATIENT })
+    serveDelete(() => HttpResponse.json({ detail: 'Patient not found' }, { status: 404 }))
+    const { user, router } = renderApp(editPath)
+
+    const dialog = await openDialog(user)
+    await user.click(within(dialog).getByRole('button', { name: 'Delete patient' }))
+
+    await waitFor(() => expect(router.state.location.pathname).toBe('/patients'))
+  })
+
+  it('keeps the dialog open and explains a failure', async () => {
+    serveDetailPage({ patient: PATIENT })
+    serveDelete(() => serverError())
+    const { user, router } = renderApp(editPath)
+
+    const dialog = await openDialog(user)
+    await user.click(within(dialog).getByRole('button', { name: 'Delete patient' }))
+
+    expect(await screen.findByText("Couldn't delete the patient")).toBeInTheDocument()
+    expect(screen.getByRole('alertdialog')).toBeInTheDocument()
+    expect(router.state.location.pathname).toBe(editPath)
+  })
+})

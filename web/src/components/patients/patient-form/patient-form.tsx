@@ -29,6 +29,11 @@ interface PatientFormProps {
   onCancel: () => void
   /** If given, submitting an unchanged form calls this instead of saving. */
   onUnchanged?: () => void
+  /** Another action on the page is in progress (e.g. deleting): no saving. */
+  disabled?: boolean
+  /** True when leaving is expected for another reason (e.g. the patient
+   * was just deleted), so unsaved edits don't block it. */
+  canLeave?: () => boolean
 }
 
 /** Patient create/edit form. Validates on blur and on submit; failures from
@@ -40,6 +45,8 @@ export function PatientForm({
   onSaved,
   onCancel,
   onUnchanged,
+  disabled = false,
+  canLeave,
 }: PatientFormProps) {
   const form = useForm<PatientFormValues, unknown, PatientFormOutput>({
     resolver: zodResolver(patientFormSchema),
@@ -58,7 +65,7 @@ export function PatientForm({
   // Set once leaving is expected (saved, or the patient is gone), so the
   // guard doesn't question our own navigation.
   const releasedRef = useRef(false)
-  const hasUnsavedChanges = () => form.formState.isDirty && !releasedRef.current
+  const hasUnsavedChanges = () => form.formState.isDirty && !releasedRef.current && !canLeave?.()
   const blocker = useBlocker({
     shouldBlockFn: hasUnsavedChanges,
     enableBeforeUnload: hasUnsavedChanges,
@@ -111,7 +118,7 @@ export function PatientForm({
 
   async function onFormSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    if (form.formState.isSubmitting) return
+    if (form.formState.isSubmitting || disabled) return
     setSubmitError(null)
     // Add text still typed in the chip inputs: a forgotten Enter shouldn't lose it.
     const committed = [conditionsRef, allergiesRef].map((ref) => ref.current?.commit() ?? true)
@@ -122,13 +129,14 @@ export function PatientForm({
   return (
     <FormProvider {...form}>
       <form onSubmit={onFormSubmit} noValidate aria-label="Patient" className="max-w-3xl">
-        <fieldset disabled={isSubmitting} className="min-w-0 space-y-6">
+        <fieldset disabled={isSubmitting || disabled} className="min-w-0 space-y-6">
           <PersonalSection />
           <MedicalSection conditionsRef={conditionsRef} allergiesRef={allergiesRef} />
         </fieldset>
         <FormFooter
           submitLabel={submitLabel}
           isSubmitting={isSubmitting}
+          disabled={disabled}
           submitError={submitError}
           onCancel={onCancel}
         />

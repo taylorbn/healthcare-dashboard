@@ -15,12 +15,20 @@ export type SubmitError =
 interface FormFooterProps {
   submitLabel: string
   isSubmitting: boolean
+  /** Saving isn't possible right now (another action is in progress). */
+  disabled?: boolean
   submitError: SubmitError | null
   onCancel: () => void
 }
 
 /** Sticky actions bar: the submit outcome sits next to the button that caused it. */
-export function FormFooter({ submitLabel, isSubmitting, submitError, onCancel }: FormFooterProps) {
+export function FormFooter({
+  submitLabel,
+  isSubmitting,
+  disabled = false,
+  submitError,
+  onCancel,
+}: FormFooterProps) {
   return (
     <div className="sticky bottom-0 z-10 -mx-1 border-t bg-background/95 px-1 py-4 backdrop-blur supports-[backdrop-filter]:bg-background/80">
       {submitError && <SubmitErrorAlert error={submitError} />}
@@ -28,7 +36,7 @@ export function FormFooter({ submitLabel, isSubmitting, submitError, onCancel }:
         <Button type="button" variant="outline" onClick={onCancel}>
           Cancel
         </Button>
-        <Button type="submit" disabled={isSubmitting || submitError?.kind === 'gone'}>
+        <Button type="submit" disabled={isSubmitting || disabled || submitError?.kind === 'gone'}>
           {isSubmitting && <LoaderCircle className="animate-spin" aria-hidden />}
           {submitLabel}
         </Button>

@@ -1,8 +1,9 @@
 import { keepPreviousData, queryOptions, useMutation, useQueryClient } from '@tanstack/react-query'
+import { toast } from 'sonner'
 
 import { apiClient } from './client'
 import { dashboardKeys } from './dashboard'
-import { unwrap } from './errors'
+import { isNotFound, unwrap } from './errors'
 import type { components, paths } from './schema'
 
 export type PatientListParams = NonNullable<paths['/patients']['get']['parameters']['query']>
@@ -89,5 +90,32 @@ export function useUpdatePatient(id: string) {
         apiClient.PUT('/patients/{patient_id}', { params: { path: { patient_id: id } }, body }),
       ),
     onSuccess: applySaved,
+  })
+}
+
+/**
+ * Soft-delete a patient. Already deleted (404) counts as success: it's the
+ * outcome the user wanted. The caller removes the patient's cached queries
+ * once it has navigated away (removing them while the page is mounted
+ * would refetch them and flash "not found").
+ */
+export function useDeletePatient(id: string) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: async () => {
+      try {
+        await unwrap(
+          apiClient.DELETE('/patients/{patient_id}', { params: { path: { patient_id: id } } }),
+        )
+      } catch (error) {
+        if (!isNotFound(error)) throw error
+      }
+    },
+    onSuccess: () =>
+      Promise.all([
+        queryClient.invalidateQueries({ queryKey: patientKeys.lists() }),
+        queryClient.invalidateQueries({ queryKey: dashboardKeys.all }),
+      ]),
+    onError: (error) => toast.error("Couldn't delete the patient", { description: error.message }),
   })
 }
