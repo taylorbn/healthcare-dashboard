@@ -69,14 +69,17 @@ class Patient(Base):
     # Distinct from `status`, which is a clinical/administrative state.
     deleted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), default=None)
 
+    # `lazy="raise"`: under async there is no implicit lazy loading, so every
+    # query that touches a collection must eager-load it (`selectinload`). A
+    # missed load fails loudly instead of surfacing as a `MissingGreenlet`.
     appointments: Mapped[list["Appointment"]] = relationship(
-        back_populates="patient", cascade="all, delete-orphan"
+        back_populates="patient", cascade="all, delete-orphan", lazy="raise"
     )
     conditions: Mapped[list["Condition"]] = relationship(
-        back_populates="patient", cascade="all, delete-orphan"
+        back_populates="patient", cascade="all, delete-orphan", lazy="raise"
     )
     allergies: Mapped[list["Allergy"]] = relationship(
-        back_populates="patient", cascade="all, delete-orphan"
+        back_populates="patient", cascade="all, delete-orphan", lazy="raise"
     )
 
 

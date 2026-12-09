@@ -1,17 +1,18 @@
-from collections.abc import Generator
+from collections.abc import AsyncIterator
 
-from sqlalchemy import create_engine
-from sqlalchemy.orm import Session, sessionmaker
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 
 from healthcare_dashboard.core.config import settings
 
-engine = create_engine(settings.database_url)
-SessionLocal = sessionmaker(bind=engine, autoflush=False, autocommit=False)
+# The same `postgresql+psycopg://` URL serves both this async engine and
+# Alembic's sync one: psycopg 3 implements both modes.
+engine = create_async_engine(settings.database_url, pool_pre_ping=True)
+
+# `expire_on_commit=False`: in async, reading an expired attribute after
+# commit would trigger implicit IO, which raises instead of loading.
+SessionLocal = async_sessionmaker(engine, autoflush=False, expire_on_commit=False)
 
 
-def get_db() -> Generator[Session, None, None]:
-    db = SessionLocal()
-    try:
-        yield db
-    finally:
-        db.close()
+async def get_db() -> AsyncIterator[AsyncSession]:
+    async with SessionLocal() as session:
+        yield session

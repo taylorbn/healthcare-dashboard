@@ -19,4 +19,4 @@ class Condition(Base):
     label: Mapped[str] = mapped_column(String(255))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
-    patient: Mapped["Patient"] = relationship(back_populates="conditions")
+    patient: Mapped["Patient"] = relationship(back_populates="conditions", lazy="raise")

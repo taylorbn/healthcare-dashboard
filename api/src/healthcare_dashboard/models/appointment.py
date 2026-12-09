@@ -40,4 +40,4 @@ class Appointment(Base):
         DateTime(timezone=True), server_default=func.now(), onupdate=func.now()
     )
 
-    patient: Mapped["Patient"] = relationship(back_populates="appointments")
+    patient: Mapped["Patient"] = relationship(back_populates="appointments", lazy="raise")
