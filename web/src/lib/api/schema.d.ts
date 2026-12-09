@@ -78,6 +78,115 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/patients/{patient_id}/summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Summarize a patient
+         * @description A readable overview built from the patient's profile, visits and notes.
+         *
+         *     `narrative` is generated from a deterministic template: every sentence
+         *     states a recorded fact, and free-text notes are not interpreted. The
+         *     three most recent notes are excerpted in `recent_notes`. Generated on
+         *     every request (not cached). Soft-deleted patients return 404.
+         */
+        get: operations["get_patient_summary"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/patients/{patient_id}/appointments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List a patient's appointments
+         * @description Every appointment for the patient, any status, newest first.
+         *
+         *     `linkable` marks the appointments a new note may be linked to: those
+         *     scheduled before the end of today in the clinic's timezone. Soft-deleted
+         *     patients return 404.
+         */
+        get: operations["list_appointments"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/patients/{patient_id}/notes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List a patient's notes
+         * @description All of the patient's notes, newest first. Deleted notes are omitted.
+         *
+         *     Soft-deleted patients return 404.
+         */
+        get: operations["list_notes"];
+        put?: never;
+        /**
+         * Add a note
+         * @description Add a note. Its timestamp (`created_at`) is recorded by the server when
+         *     the note is saved; clients can't send or backdate one.
+         *
+         *     `appointment_id` optionally links the note to the visit it documents. The
+         *     appointment must belong to this patient and be scheduled before the end
+         *     of today in the clinic's timezone (any status); otherwise the request is
+         *     rejected with 422. Returns the note, with its URL in the `Location`
+         *     header.
+         */
+        post: operations["create_note"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/patients/{patient_id}/notes/{note_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get a note
+         * @description A single note. Deleted notes, and notes requested under another
+         *     patient, return 404.
+         */
+        get: operations["get_note"];
+        put?: never;
+        post?: never;
+        /**
+         * Delete a note
+         * @description Soft delete: the note disappears from every read but is retained.
+         *
+         *     Deleting an already-deleted note returns 404, consistent with GET.
+         */
+        delete: operations["delete_note"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/dashboard/summary": {
         parameters: {
             query?: never;
@@ -131,6 +240,35 @@ export interface components {
             label: string;
         };
         /**
+         * AppointmentRead
+         * @description One row of GET /patients/{id}/appointments.
+         */
+        AppointmentRead: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Scheduled At
+             * Format: date-time
+             */
+            scheduled_at: string;
+            /** Reason */
+            reason: string | null;
+            status: components["schemas"]["AppointmentStatus"];
+            /**
+             * Linkable
+             * @description Whether a new note may be linked to this appointment: true for any appointment scheduled before the end of today in the clinic's timezone.
+             */
+            linkable: boolean;
+        };
+        /**
+         * AppointmentStatus
+         * @enum {string}
+         */
+        AppointmentStatus: "scheduled" | "completed" | "cancelled" | "no_show";
+        /**
          * BloodType
          * @enum {string}
          */
@@ -176,6 +314,59 @@ export interface components {
         HTTPValidationError: {
             /** Detail */
             detail?: components["schemas"]["ValidationError"][];
+        };
+        /**
+         * NoteAppointment
+         * @description The appointment a note documents, embedded so clients can label the
+         *     note without a second request.
+         */
+        NoteAppointment: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Scheduled At
+             * Format: date-time
+             */
+            scheduled_at: string;
+            /** Reason */
+            reason: string | null;
+            status: components["schemas"]["AppointmentStatus"];
+        };
+        /**
+         * NoteCreate
+         * @description Body of POST /patients/{id}/notes.
+         *
+         *     The timestamp is recorded by the server when the note is saved, so
+         *     clients don't send one; unknown fields (including `created_at`) are
+         *     rejected.
+         */
+        NoteCreate: {
+            /** Content */
+            content: string;
+            /**
+             * Appointment Id
+             * @description Optional appointment the note documents. Must belong to the same patient and be scheduled before the end of today in the clinic's timezone.
+             */
+            appointment_id?: string | null;
+        };
+        /** NoteRead */
+        NoteRead: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Content */
+            content: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            appointment: components["schemas"]["NoteAppointment"] | null;
         };
         /**
          * PatientDetail
@@ -283,6 +474,55 @@ export interface components {
          */
         PatientStatus: "active" | "inactive";
         /**
+         * PatientSummary
+         * @description GET /patients/{id}/summary: a readable overview of the patient.
+         *
+         *     Identifiers, clinical lists and note excerpts are copied from the record
+         *     as-is; only `narrative` is written by the summarizer named in
+         *     `generator`.
+         */
+        PatientSummary: {
+            /**
+             * Patient Id
+             * Format: uuid
+             */
+            patient_id: string;
+            /** Name */
+            name: string;
+            /** Age */
+            age: number;
+            blood_type: components["schemas"]["BloodType"];
+            /** Mrn */
+            mrn: string;
+            status: components["schemas"]["PatientStatus"];
+            /** Conditions */
+            conditions: string[];
+            /** Allergies */
+            allergies: string[];
+            /**
+             * Narrative
+             * @description Paragraphs of prose.
+             */
+            narrative: string[];
+            /**
+             * Recent Notes
+             * @description Up to three most recent notes, newest first.
+             */
+            recent_notes: components["schemas"]["SummaryNoteExcerpt"][];
+            /** Note Count */
+            note_count: number;
+            /**
+             * Generator
+             * @description Which summarizer wrote `narrative`, e.g. `template`.
+             */
+            generator: string;
+            /**
+             * Generated At
+             * Format: date-time
+             */
+            generated_at: string;
+        };
+        /**
          * PatientWrite
          * @description Body of POST /patients and PUT /patients/{id}.
          *
@@ -327,6 +567,29 @@ export interface components {
          * @enum {string}
          */
         SortOrder: "asc" | "desc";
+        /** SummaryNoteExcerpt */
+        SummaryNoteExcerpt: {
+            /**
+             * Note Id
+             * Format: uuid
+             */
+            note_id: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Excerpt
+             * @description The note's first sentence, or a shortened version.
+             */
+            excerpt: string;
+            /**
+             * Appointment Label
+             * @description The visit the note documents, e.g. `Annual physical, Nov 2, 2026`.
+             */
+            appointment_label: string | null;
+        };
         /**
          * USState
          * @description USPS codes for the 50 states plus DC.
@@ -528,6 +791,250 @@ export interface operations {
                 content?: never;
             };
             /** @description Patient not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_patient_summary: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                patient_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PatientSummary"];
+                };
+            };
+            /** @description Patient not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_appointments: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                patient_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AppointmentRead"][];
+                };
+            };
+            /** @description Patient not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_notes: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                patient_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NoteRead"][];
+                };
+            };
+            /** @description Patient not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_note: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                patient_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NoteCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NoteRead"];
+                };
+            };
+            /** @description Patient not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Invalid body or appointment */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    get_note: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                patient_id: string;
+                note_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NoteRead"];
+                };
+            };
+            /** @description Patient or note not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_note: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                patient_id: string;
+                note_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Patient or note not found */
             404: {
                 headers: {
                     [name: string]: unknown;
