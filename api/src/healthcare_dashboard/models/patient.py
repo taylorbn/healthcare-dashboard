@@ -81,9 +81,13 @@ class Patient(Base):
     allergies: Mapped[list["Allergy"]] = relationship(
         back_populates="patient", cascade="all, delete-orphan", lazy="raise"
     )
+    # No delete-orphan cascade: notes are soft-deleted, never removed through
+    # the collection.
+    notes: Mapped[list["Note"]] = relationship(back_populates="patient", lazy="raise")
 
 
 if TYPE_CHECKING:
     from healthcare_dashboard.models.allergy import Allergy
     from healthcare_dashboard.models.appointment import Appointment
     from healthcare_dashboard.models.condition import Condition
+    from healthcare_dashboard.models.note import Note

@@ -8,7 +8,7 @@ from faker import Faker
 from sqlalchemy import delete, text
 from sqlalchemy.orm import Session
 
-from healthcare_dashboard.models import Allergy, Appointment, Condition, Patient
+from healthcare_dashboard.models import Allergy, Appointment, Condition, Note, Patient
 from healthcare_dashboard.models.appointment import AppointmentStatus
 from healthcare_dashboard.models.patient import BloodType, PatientStatus, patient_mrn_seq
 
@@ -138,6 +138,8 @@ def seed_patients(db: Session, count: int = 50, seed: int = 42) -> None:
     random.seed(seed)
 
     # Bulk `delete()` bypasses ORM cascade, so clear children before parents.
+    # Notes reference appointments, so they go first.
+    db.execute(delete(Note))
     db.execute(delete(Appointment))
     db.execute(delete(Condition))
     db.execute(delete(Allergy))
