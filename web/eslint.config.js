@@ -28,5 +28,24 @@ export default tseslint.config(
       'react-refresh/only-export-components': ['warn', { allowConstantExport: true }],
     },
   },
+  {
+    // Route modules export `Route` next to a local page component. With the
+    // router plugin's autoCodeSplitting (vite.config.ts) the component is split
+    // into its own module, so Fast Refresh still works.
+    files: ['src/routes/**/*.tsx'],
+    rules: { 'react-refresh/only-export-components': 'off' },
+  },
+  {
+    // Vendored shadcn code: Prettier-formatted but otherwise as the CLI writes it,
+    // so `shadcn add --overwrite` stays a clean update. Relax only the rules
+    // upstream trips; our own code keeps the full rule set.
+    files: ['src/components/ui/**/*.tsx', 'src/hooks/use-mobile.ts'],
+    rules: {
+      'react-refresh/only-export-components': 'off', // co-exports variants (buttonVariants)
+      'jsx-a11y/anchor-has-content': 'off', // PaginationLink receives content via props
+      'react-hooks/purity': 'off', // SidebarMenuSkeleton's random width
+      'react-hooks/set-state-in-effect': 'off', // useIsMobile's initial sync
+    },
+  },
   prettierConfig,
 )

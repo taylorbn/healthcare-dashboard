@@ -4,6 +4,23 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Healthcare Dashboard</title>
+    <script>
+      // Apply the persisted theme before first paint, so dark-mode users don't
+      // see a flash of light. Mirrors src/store/theme.ts + use-apply-theme.ts.
+      ;(function () {
+        try {
+          var stored = JSON.parse(localStorage.getItem('theme') || '{}')
+          var theme = (stored.state && stored.state.theme) || 'system'
+          var dark =
+            theme === 'dark' ||
+            (theme === 'system' && window.matchMedia('(prefers-color-scheme: dark)').matches)
+          document.documentElement.classList.toggle('dark', dark)
+          document.documentElement.style.colorScheme = dark ? 'dark' : 'light'
+        } catch (e) {
+          // Storage unavailable or corrupt: fall back to the light default.
+        }
+      })()
+    </script>
   </head>
   <body>
     <div id="root"></div>
