@@ -80,3 +80,14 @@ export function useCreatePatient() {
     onSuccess: applySaved,
   })
 }
+
+export function useUpdatePatient(id: string) {
+  const applySaved = useApplySavedPatient()
+  return useMutation({
+    mutationFn: (body: PatientWrite) =>
+      unwrap(
+        apiClient.PUT('/patients/{patient_id}', { params: { path: { patient_id: id } }, body }),
+      ),
+    onSuccess: applySaved,
+  })
+}

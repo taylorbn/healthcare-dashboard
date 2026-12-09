@@ -1,6 +1,8 @@
-import { TriangleAlert } from 'lucide-react'
+import { Link } from '@tanstack/react-router'
+import { Pencil, TriangleAlert } from 'lucide-react'
 
 import { Badge } from '@/components/ui/badge'
+import { Button } from '@/components/ui/button'
 import type { PatientDetail } from '@/lib/api/patients'
 import { formatName } from '@/lib/format'
 
@@ -20,7 +22,15 @@ export function PatientHeader({ patient }: { patient: PatientDetail }) {
           {patient.age} years · {patient.mrn} · Blood type {bloodType}
         </p>
       </div>
-      <AllergyBanner allergies={patient.allergies.map((allergy) => allergy.label)} />
+      <div className="flex items-center gap-3">
+        <AllergyBanner allergies={patient.allergies.map((allergy) => allergy.label)} />
+        <Button variant="outline" size="sm" asChild>
+          <Link to="/patients/$patientId/edit" params={{ patientId: patient.id }}>
+            <Pencil aria-hidden />
+            Edit
+          </Link>
+        </Button>
+      </div>
     </div>
   )
 }

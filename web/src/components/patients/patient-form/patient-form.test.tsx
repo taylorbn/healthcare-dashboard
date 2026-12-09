@@ -232,3 +232,154 @@ describe('conditions and allergies input', () => {
     expect(bodies[0].allergies).toEqual(['Penicillin'])
   })
 })
+
+describe('edit patient', () => {
+  const PATIENT = patientDetail({
+    conditions: [{ id: 'c1', label: 'Asthma' }],
+    allergies: [{ id: 'a1', label: 'Latex' }],
+  })
+  const editPath = `/patients/${PATIENT.id}/edit`
+
+  /** Answer PUT /patients/:id with `respond`, recording each request body. */
+  function servePut(
+    respond: (body: PatientWrite) => Response = (body) =>
+      HttpResponse.json({ ...PATIENT, ...body, conditions: [], allergies: [] }),
+  ) {
+    const bodies: PatientWrite[] = []
+    server.use(
+      http.put(apiUrl('/patients/:id'), async ({ request }) => {
+        const body = (await request.json()) as PatientWrite
+        bodies.push(body)
+        return respond(body)
+      }),
+    )
+    return bodies
+  }
+
+  /** Serve the detail page; count GET /patients/:id. */
+  function servePatient(patient = PATIENT) {
+    serveDetailPage({ patient })
+    const gets = { count: 0 }
+    server.use(
+      http.get(apiUrl('/patients/:id'), () => {
+        gets.count += 1
+        return HttpResponse.json(patient)
+      }),
+    )
+    return gets
+  }
+
+  it('opens from the patient page, prefilled', async () => {
+    servePatient()
+    const { user, router } = renderApp(`/patients/${PATIENT.id}`)
+
+    await user.click(await screen.findByRole('link', { name: 'Edit' }))
+
+    await waitFor(() => expect(router.state.location.pathname).toBe(editPath))
+    expect(await screen.findByLabelText('First name')).toHaveValue('Jane')
+    expect(screen.getByLabelText('Date of birth')).toHaveValue('1979-01-02')
+    expect(screen.getByRole('combobox', { name: 'State' })).toHaveTextContent('NY — New York')
+    expect(screen.getByRole('radio', { name: 'Active' })).toBeChecked()
+    expect(screen.getByRole('button', { name: 'Remove Asthma' })).toBeInTheDocument()
+    expect(screen.getByText('MRN100018')).toBeInTheDocument()
+    const breadcrumbs = screen.getByRole('navigation', { name: 'breadcrumb' })
+    expect(within(breadcrumbs).getByRole('link', { name: 'Jane Doe' })).toBeInTheDocument()
+    expect(within(breadcrumbs).getByText('Edit')).toHaveAttribute('aria-current', 'page')
+  })
+
+  it('reloads the patient rather than editing a cached copy', async () => {
+    servePatient()
+    const { user } = renderApp(`/patients/${PATIENT.id}`)
+    await screen.findByRole('heading', { name: 'Jane Doe' })
+    // Someone else renames her after the detail page loaded.
+    server.use(
+      http.get(apiUrl('/patients/:id'), () =>
+        HttpResponse.json({ ...PATIENT, first_name: 'Janet' }),
+      ),
+    )
+
+    await user.click(screen.getByRole('link', { name: 'Edit' }))
+
+    expect(await screen.findByLabelText('First name')).toHaveValue('Janet')
+  })
+
+  it('saves the full record and shows it without reloading', async () => {
+    const gets = servePatient()
+    const bodies = servePut()
+    const { user, router } = renderApp(editPath)
+    const firstName = await screen.findByLabelText('First name')
+
+    await user.clear(firstName)
+    await user.type(firstName, 'Janet')
+    await user.click(screen.getByRole('button', { name: 'Remove Asthma' }))
+    await user.click(screen.getByRole('button', { name: 'Save changes' }))
+
+    await waitFor(() => expect(router.state.location.pathname).toBe(`/patients/${PATIENT.id}`))
+    expect(bodies).toEqual([
+      {
+        first_name: 'Janet',
+        last_name: 'Doe',
+        date_of_birth: '1979-01-02',
+        phone: '(518) 555-0142',
+        email: 'jdoe@example.com',
+        address: '1 Oak Ave',
+        city: 'Albany',
+        state: 'NY',
+        zip_code: '12203',
+        blood_type: 'O+',
+        status: 'active',
+        conditions: [],
+        allergies: ['Latex'],
+      },
+    ])
+    expect(screen.getByRole('heading', { name: 'Janet Doe' })).toBeInTheDocument()
+    expect(await screen.findByText('Changes saved')).toBeInTheDocument()
+    expect(gets.count).toBe(1) // the edit page's load only: the saved record came from the PUT
+  })
+
+  it('goes back without a request when nothing changed', async () => {
+    servePatient()
+    const bodies = servePut()
+    const { user, router } = renderApp(editPath)
+    await screen.findByLabelText('First name')
+
+    await user.click(screen.getByRole('button', { name: 'Save changes' }))
+
+    await waitFor(() => expect(router.state.location.pathname).toBe(`/patients/${PATIENT.id}`))
+    expect(bodies).toHaveLength(0)
+  })
+
+  it('goes back on cancel', async () => {
+    servePatient()
+    const { user, router } = renderApp(editPath)
+
+    await user.click(await screen.findByRole('button', { name: 'Cancel' }))
+
+    await waitFor(() => expect(router.state.location.pathname).toBe(`/patients/${PATIENT.id}`))
+  })
+
+  it('says so when the patient was deleted meanwhile', async () => {
+    servePatient()
+    servePut(() => HttpResponse.json({ detail: 'Patient not found' }, { status: 404 }))
+    const { user } = renderApp(editPath)
+    await user.type(await screen.findByLabelText('City'), 'x')
+
+    await user.click(screen.getByRole('button', { name: 'Save changes' }))
+
+    expect(await screen.findByText('This patient no longer exists')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Go to the patient list' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Save changes' })).toBeDisabled()
+  })
+
+  it('shows not found for a patient that does not exist', async () => {
+    server.use(
+      http.get(apiUrl('/patients/:id'), () =>
+        HttpResponse.json({ detail: 'Patient not found' }, { status: 404 }),
+      ),
+    )
+
+    renderApp(editPath)
+
+    expect(await screen.findByText('Patient not found')).toBeInTheDocument()
+  })
+})
