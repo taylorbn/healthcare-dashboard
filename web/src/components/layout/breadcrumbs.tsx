@@ -14,12 +14,16 @@ declare module '@tanstack/react-router' {
   interface StaticDataRouteOption {
     /** Static breadcrumb label for the route. */
     crumb?: string
+    /** Search params for the crumb's link, read when rendered (e.g. to
+     * return to the list as it was last viewed). */
+    crumbSearch?: () => Record<string, unknown>
   }
 }
 
 interface Crumb {
   label: string
   pathname: string
+  search?: Record<string, unknown>
 }
 
 /** A route's crumb: its static label, or one its loader returned
@@ -34,7 +38,9 @@ export function Breadcrumbs() {
     select: (matches) =>
       matches.flatMap((match): Crumb[] => {
         const label = crumbOf(match)
-        return label ? [{ label, pathname: match.pathname }] : []
+        return label
+          ? [{ label, pathname: match.pathname, search: match.staticData.crumbSearch?.() }]
+          : []
       }),
   })
 
@@ -53,7 +59,9 @@ export function Breadcrumbs() {
                   <BreadcrumbPage>{crumb.label}</BreadcrumbPage>
                 ) : (
                   <BreadcrumbLink asChild>
-                    <Link to={crumb.pathname}>{crumb.label}</Link>
+                    <Link to={crumb.pathname} search={crumb.search}>
+                      {crumb.label}
+                    </Link>
                   </BreadcrumbLink>
                 )}
               </BreadcrumbItem>

@@ -16,6 +16,7 @@ import {
 import { pluralize } from '@/lib/format'
 import { NATURAL_ORDER, type PatientListSearch, searchTokens } from '@/lib/patients/search-params'
 import { cn } from '@/lib/utils'
+import { usePatientListStore } from '@/store/patient-list'
 
 import { PatientPagination } from './patient-pagination'
 import { PatientSearchInput } from './patient-search-input'
@@ -32,6 +33,9 @@ export function PatientList() {
   const navigate = route.useNavigate()
   const query = useQuery(patientListQueryOptions(toApiParams(search)))
   const data = query.data
+
+  const setLastSearch = usePatientListStore((state) => state.setLastSearch)
+  useEffect(() => setLastSearch(search), [search, setLastSearch])
 
   // A filter change or stale link can leave us past the last page.
   useEffect(() => {

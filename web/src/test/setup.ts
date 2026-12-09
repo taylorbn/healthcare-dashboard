@@ -1,9 +1,13 @@
 import '@testing-library/jest-dom/vitest'
 
-import { cleanup } from '@testing-library/react'
+import { cleanup, configure } from '@testing-library/react'
 import { afterAll, afterEach, beforeAll } from 'vitest'
 
 import { server } from './server'
+
+// Route tests render the whole app, and each route's code-split chunk is
+// compiled on first use: allow for that cold start under a parallel run.
+configure({ asyncUtilTimeout: 3000 })
 
 // jsdom doesn't implement matchMedia (theme sync, sidebar); report a light,
 // wide desktop.
