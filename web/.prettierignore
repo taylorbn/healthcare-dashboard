@@ -1,0 +1,6 @@
+# Build output
+dist/
+
+# Generated files: rewritten by tooling, never edited by hand
+src/lib/api/schema.d.ts
+src/routeTree.gen.ts

@@ -94,8 +94,10 @@ class PatientListItem(BaseModel):
         return age_on(self.date_of_birth, date.today())
 
 
+# Named subclass so the OpenAPI component reads `PatientPage` rather than
+# `Page_PatientListItem_`.
 class PatientPage(Page[PatientListItem]):
-    """Named subclass so the OpenAPI component reads `PatientPage`."""
+    """One page of the patient list."""
 
 
 # --- Writes ----------------------------------------------------------------

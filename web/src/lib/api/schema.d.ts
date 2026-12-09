@@ -4,6 +4,101 @@
  */
 
 export interface paths {
+    "/patients": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List patients
+         * @description Paginated patient list with name search, status filter and sorting.
+         *
+         *     - **Search** (`q`): every word must match the start of the first or last
+         *       name, case-insensitively (`"jo sm"` finds John Smith). Later parts of
+         *       compound names are not matched (`"jones"` does not find Smith-Jones).
+         *     - **Sort**: `last_visit` always places patients without a completed visit
+         *       last; ties are broken deterministically so pages never overlap.
+         *     - A page beyond the last returns an empty `items` list with the real
+         *       `total`, not an error.
+         */
+        get: operations["list_patients"];
+        put?: never;
+        /**
+         * Create a patient
+         * @description Create a patient. The MRN is assigned by the server.
+         *
+         *     Returns the created patient, with its URL in the `Location` header.
+         *     Phone numbers are normalized to `(XXX) XXX-XXXX`; duplicate conditions
+         *     or allergies (case-insensitive) are collapsed.
+         */
+        post: operations["create_patient"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/patients/{patient_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get a patient
+         * @description A single patient with conditions, allergies and last visit.
+         *
+         *     Soft-deleted patients return 404.
+         */
+        get: operations["get_patient"];
+        /**
+         * Replace a patient
+         * @description Full replacement: every field is required, as for create.
+         *
+         *     Conditions and allergies are replaced as lists. Entries that survive
+         *     (compared case-insensitively) keep their ids; removed entries are
+         *     deleted. Soft-deleted patients return 404.
+         */
+        put: operations["update_patient"];
+        post?: never;
+        /**
+         * Delete a patient
+         * @description Soft delete: the patient disappears from every endpoint, but the
+         *     record is retained.
+         *
+         *     Deleting an already-deleted patient returns 404, consistent with GET:
+         *     from the API's point of view the resource no longer exists.
+         */
+        delete: operations["delete_patient"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/dashboard/summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Dashboard summary
+         * @description Patient counts by status, scheduled appointments in the next 7 days,
+         *     and active patients overdue for a visit (none completed in 365 days).
+         */
+        get: operations["get_dashboard_summary"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/health": {
         parameters: {
             query?: never;
@@ -12,7 +107,7 @@ export interface paths {
             cookie?: never;
         };
         /** Health */
-        get: operations["health_health_get"];
+        get: operations["health"];
         put?: never;
         post?: never;
         delete?: never;
@@ -24,7 +119,234 @@ export interface paths {
 }
 export type webhooks = Record<string, never>;
 export interface components {
-    schemas: never;
+    schemas: {
+        /** AllergyRead */
+        AllergyRead: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Label */
+            label: string;
+        };
+        /**
+         * BloodType
+         * @enum {string}
+         */
+        BloodType: "A+" | "A-" | "B+" | "B-" | "AB+" | "AB-" | "O+" | "O-" | "unknown";
+        /** ConditionRead */
+        ConditionRead: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Label */
+            label: string;
+        };
+        /**
+         * DashboardSummary
+         * @description Headline counts for the dashboard. Soft-deleted patients are excluded.
+         */
+        DashboardSummary: {
+            /** Total Patients */
+            total_patients: number;
+            /** Active Patients */
+            active_patients: number;
+            /** Inactive Patients */
+            inactive_patients: number;
+            /**
+             * Upcoming Appointments 7D
+             * @description Scheduled appointments in the next 7 days.
+             */
+            upcoming_appointments_7d: number;
+            /**
+             * Overdue Patients
+             * @description Active patients with no completed visit in the last 365 days.
+             */
+            overdue_patients: number;
+        };
+        /** ErrorResponse */
+        ErrorResponse: {
+            /** Detail */
+            detail: string;
+        };
+        /** HTTPValidationError */
+        HTTPValidationError: {
+            /** Detail */
+            detail?: components["schemas"]["ValidationError"][];
+        };
+        /**
+         * PatientDetail
+         * @description A single patient, as returned by GET/POST/PUT /patients.
+         */
+        PatientDetail: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Mrn */
+            mrn: string;
+            /** First Name */
+            first_name: string;
+            /** Last Name */
+            last_name: string;
+            /**
+             * Date Of Birth
+             * Format: date
+             */
+            date_of_birth: string;
+            /** Phone */
+            phone: string;
+            /** Email */
+            email: string;
+            /** Address */
+            address: string;
+            /** City */
+            city: string;
+            /** State */
+            state: string;
+            /** Zip Code */
+            zip_code: string;
+            blood_type: components["schemas"]["BloodType"];
+            status: components["schemas"]["PatientStatus"];
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+            /** Last Visit At */
+            last_visit_at: string | null;
+            /** Conditions */
+            conditions: components["schemas"]["ConditionRead"][];
+            /** Allergies */
+            allergies: components["schemas"]["AllergyRead"][];
+            /** Age */
+            readonly age: number;
+        };
+        /**
+         * PatientListItem
+         * @description One row of GET /patients: only what the patient list displays.
+         */
+        PatientListItem: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** First Name */
+            first_name: string;
+            /** Last Name */
+            last_name: string;
+            /**
+             * Date Of Birth
+             * Format: date
+             */
+            date_of_birth: string;
+            status: components["schemas"]["PatientStatus"];
+            /** Last Visit At */
+            last_visit_at: string | null;
+            /** Age */
+            readonly age: number;
+        };
+        /**
+         * PatientPage
+         * @description One page of the patient list.
+         */
+        PatientPage: {
+            /** Items */
+            items: components["schemas"]["PatientListItem"][];
+            /** Total */
+            total: number;
+            /** Page */
+            page: number;
+            /** Page Size */
+            page_size: number;
+            /** Total Pages */
+            total_pages: number;
+        };
+        /**
+         * PatientSort
+         * @enum {string}
+         */
+        PatientSort: "name" | "age" | "last_visit" | "status";
+        /**
+         * PatientStatus
+         * @enum {string}
+         */
+        PatientStatus: "active" | "inactive";
+        /**
+         * PatientWrite
+         * @description Body of POST /patients and PUT /patients/{id}.
+         *
+         *     PUT is a full replacement, so both share this shape. `mrn` is assigned
+         *     by the server; unknown fields (including `mrn`) are rejected.
+         */
+        PatientWrite: {
+            /** First Name */
+            first_name: string;
+            /** Last Name */
+            last_name: string;
+            /**
+             * Date Of Birth
+             * Format: date
+             */
+            date_of_birth: string;
+            /** Phone */
+            phone: string;
+            /**
+             * Email
+             * Format: email
+             */
+            email: string;
+            /** Address */
+            address: string;
+            /** City */
+            city: string;
+            state: components["schemas"]["USState"];
+            /** Zip Code */
+            zip_code: string;
+            /** @default unknown */
+            blood_type: components["schemas"]["BloodType"];
+            /** @default active */
+            status: components["schemas"]["PatientStatus"];
+            /** Conditions */
+            conditions?: string[];
+            /** Allergies */
+            allergies?: string[];
+        };
+        /**
+         * SortOrder
+         * @enum {string}
+         */
+        SortOrder: "asc" | "desc";
+        /**
+         * USState
+         * @description USPS codes for the 50 states plus DC.
+         * @enum {string}
+         */
+        USState: "AL" | "AK" | "AZ" | "AR" | "CA" | "CO" | "CT" | "DE" | "DC" | "FL" | "GA" | "HI" | "ID" | "IL" | "IN" | "IA" | "KS" | "KY" | "LA" | "ME" | "MD" | "MA" | "MI" | "MN" | "MS" | "MO" | "MT" | "NE" | "NV" | "NH" | "NJ" | "NM" | "NY" | "NC" | "ND" | "OH" | "OK" | "OR" | "PA" | "RI" | "SC" | "SD" | "TN" | "TX" | "UT" | "VT" | "VA" | "WA" | "WV" | "WI" | "WY";
+        /** ValidationError */
+        ValidationError: {
+            /** Location */
+            loc: (string | number)[];
+            /** Message */
+            msg: string;
+            /** Error Type */
+            type: string;
+            /** Input */
+            input?: unknown;
+            /** Context */
+            ctx?: Record<string, never>;
+        };
+    };
     responses: never;
     parameters: never;
     requestBodies: never;
@@ -33,7 +355,219 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
-    health_health_get: {
+    list_patients: {
+        parameters: {
+            query?: {
+                page?: number;
+                page_size?: number;
+                /** @description Name search. Every whitespace-separated word must match the start of the patient's first or last name (case-insensitive). */
+                q?: string | null;
+                status?: components["schemas"]["PatientStatus"] | null;
+                sort?: components["schemas"]["PatientSort"];
+                order?: components["schemas"]["SortOrder"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PatientPage"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_patient: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PatientWrite"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PatientDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_patient: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                patient_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PatientDetail"];
+                };
+            };
+            /** @description Patient not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_patient: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                patient_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PatientWrite"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PatientDetail"];
+                };
+            };
+            /** @description Patient not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_patient: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                patient_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Patient not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_dashboard_summary: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DashboardSummary"];
+                };
+            };
+        };
+    };
+    health: {
         parameters: {
             query?: never;
             header?: never;
