@@ -19,6 +19,11 @@ export const patientKeys = {
   list: (params: PatientListParams) => [...patientKeys.lists(), params] as const,
   details: () => [...patientKeys.all, 'detail'] as const,
   detail: (id: string) => [...patientKeys.details(), id] as const,
+  // Nested under the patient's detail key, so one invalidation of a patient
+  // reaches its notes, appointments and summary too.
+  notes: (id: string) => [...patientKeys.detail(id), 'notes'] as const,
+  appointments: (id: string) => [...patientKeys.detail(id), 'appointments'] as const,
+  summary: (id: string) => [...patientKeys.detail(id), 'summary'] as const,
 }
 
 export function patientListQueryOptions(params: PatientListParams) {
