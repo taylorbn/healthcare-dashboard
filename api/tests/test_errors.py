@@ -3,11 +3,14 @@ free of test-only routes."""
 
 import uuid
 
+import pytest
 from fastapi import FastAPI
 from httpx import ASGITransport, AsyncClient
 from sqlalchemy.exc import IntegrityError
 
 from healthcare_dashboard.core.errors import NotFoundError, register_exception_handlers
+
+pytestmark = pytest.mark.anyio
 
 app = FastAPI()
 register_exception_handlers(app)

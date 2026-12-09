@@ -4,7 +4,6 @@ session that is rolled back afterwards, and an HTTP client bound to it.
 Requires the Compose Postgres to be running (`docker compose up -d`).
 """
 
-import inspect
 import os
 from collections.abc import AsyncIterator, Iterator
 from pathlib import Path
@@ -33,15 +32,10 @@ from healthcare_dashboard.main import app  # noqa: E402
 API_DIR = Path(__file__).resolve().parent.parent
 
 
-def pytest_collection_modifyitems(items: list[pytest.Item]) -> None:
-    """Run every `async def` test under anyio's pytest plugin."""
-    for item in items:
-        if inspect.iscoroutinefunction(getattr(item, "function", None)):
-            item.add_marker(pytest.mark.anyio)
-
-
 @pytest.fixture(scope="session")
 def anyio_backend() -> str:
+    """Backend for anyio's pytest plugin; async test modules opt in with
+    `pytestmark = pytest.mark.anyio`."""
     return "asyncio"
 
 

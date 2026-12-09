@@ -6,6 +6,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.routing import APIRoute
 from sqlalchemy import select
 
+from healthcare_dashboard.routes import patients
 from healthcare_dashboard.core.config import settings
 from healthcare_dashboard.core.errors import register_exception_handlers
 from healthcare_dashboard.db.session import SessionLocal, engine
@@ -51,6 +52,8 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+app.include_router(patients.router)
 
 
 @app.get("/health")

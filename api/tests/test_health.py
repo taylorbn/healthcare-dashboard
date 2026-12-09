@@ -1,9 +1,12 @@
+import pytest
 from httpx import AsyncClient
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from healthcare_dashboard.models import Patient
 from tests.factories import make_patient
+
+pytestmark = pytest.mark.anyio
 
 
 async def test_health(client: AsyncClient) -> None:
