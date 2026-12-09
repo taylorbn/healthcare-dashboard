@@ -8,7 +8,11 @@ from fastapi import FastAPI
 from httpx import ASGITransport, AsyncClient
 from sqlalchemy.exc import IntegrityError
 
-from healthcare_dashboard.core.errors import NotFoundError, register_exception_handlers
+from healthcare_dashboard.core.errors import (
+    InvalidReferenceError,
+    NotFoundError,
+    register_exception_handlers,
+)
 
 pytestmark = pytest.mark.anyio
 
@@ -19,6 +23,11 @@ register_exception_handlers(app)
 @app.get("/not-found")
 async def _raise_not_found() -> None:
     raise NotFoundError("patient", uuid.uuid4())
+
+
+@app.get("/invalid-reference")
+async def _raise_invalid_reference() -> None:
+    raise InvalidReferenceError("Appointment can't be linked to this note")
 
 
 @app.get("/conflict")
@@ -43,6 +52,13 @@ async def test_not_found_maps_to_404() -> None:
         response = await client.get("/not-found")
     assert response.status_code == 404
     assert response.json() == {"detail": "Patient not found"}
+
+
+async def test_invalid_reference_maps_to_422_with_message() -> None:
+    async with _client() as client:
+        response = await client.get("/invalid-reference")
+    assert response.status_code == 422
+    assert response.json() == {"detail": "Appointment can't be linked to this note"}
 
 
 async def test_integrity_error_maps_to_409() -> None:

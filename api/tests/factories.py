@@ -7,7 +7,7 @@ from typing import Any
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from healthcare_dashboard.models import Allergy, Appointment, Condition, Patient
+from healthcare_dashboard.models import Allergy, Appointment, Condition, Note, Patient
 from healthcare_dashboard.models.appointment import AppointmentStatus
 from healthcare_dashboard.models.patient import BloodType, PatientStatus
 
@@ -60,6 +60,28 @@ async def make_appointment(
     db.add(appointment)
     await db.flush()
     return appointment
+
+
+async def make_note(
+    db: AsyncSession,
+    patient: Patient,
+    *,
+    content: str = "Note.",
+    appointment: Appointment | None = None,
+    created_at: datetime | None = None,
+    deleted_at: datetime | None = None,
+) -> Note:
+    note = Note(
+        patient_id=patient.id,
+        content=content,
+        appointment_id=appointment.id if appointment else None,
+        deleted_at=deleted_at,
+    )
+    if created_at is not None:
+        note.created_at = created_at
+    db.add(note)
+    await db.flush()
+    return note
 
 
 def valid_payload(**overrides: Any) -> dict[str, Any]:

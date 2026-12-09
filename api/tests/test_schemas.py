@@ -4,6 +4,7 @@ from typing import Any
 import pytest
 from pydantic import ValidationError
 
+from healthcare_dashboard.schemas.note import NOTE_MAX_CHARS, NoteCreate
 from healthcare_dashboard.schemas.patient import (
     PatientListParams,
     PatientWrite,
@@ -149,3 +150,31 @@ class TestPatientListParams:
     def test_rejects_invalid(self, bad: dict[str, Any]) -> None:
         with pytest.raises(ValidationError):
             PatientListParams.model_validate(bad)
+
+
+class TestNoteCreate:
+    def test_strips_surrounding_whitespace(self) -> None:
+        assert NoteCreate.model_validate({"content": "  BP 128/82.  "}).content == "BP 128/82."
+
+    def test_keeps_newlines_and_tabs_and_normalizes_line_endings(self) -> None:
+        note = NoteCreate.model_validate({"content": "Plan:\r\n\t- recheck\r- labs"})
+
+        assert note.content == "Plan:\n\t- recheck\n- labs"
+
+    @pytest.mark.parametrize("content", ["", "   ", "\n\t"])
+    def test_rejects_blank(self, content: str) -> None:
+        with pytest.raises(ValidationError):
+            NoteCreate.model_validate({"content": content})
+
+    def test_length_limit(self) -> None:
+        NoteCreate.model_validate({"content": "x" * NOTE_MAX_CHARS})
+        with pytest.raises(ValidationError):
+            NoteCreate.model_validate({"content": "x" * (NOTE_MAX_CHARS + 1)})
+
+    def test_rejects_other_control_characters(self) -> None:
+        with pytest.raises(ValidationError):
+            NoteCreate.model_validate({"content": "bell\x07"})
+
+    def test_rejects_unknown_fields(self) -> None:
+        with pytest.raises(ValidationError):
+            NoteCreate.model_validate({"content": "Note.", "created_at": "2026-01-01T00:00:00Z"})

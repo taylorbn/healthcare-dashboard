@@ -24,11 +24,29 @@ class NotFoundError(Exception):
         super().__init__(f"{resource} {resource_id} not found")
 
 
+class InvalidReferenceError(Exception):
+    """A request refers to a related resource it may not use (for example, a
+    note linked to another patient's appointment). The message is safe to
+    return to the client."""
+
+    def __init__(self, message: str) -> None:
+        self.message = message
+        super().__init__(message)
+
+
 async def _not_found(_: Request, exc: Exception) -> JSONResponse:
     assert isinstance(exc, NotFoundError)
     return JSONResponse(
         status_code=status.HTTP_404_NOT_FOUND,
         content={"detail": f"{exc.resource.capitalize()} not found"},
+    )
+
+
+async def _invalid_reference(_: Request, exc: Exception) -> JSONResponse:
+    assert isinstance(exc, InvalidReferenceError)
+    return JSONResponse(
+        status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+        content={"detail": exc.message},
     )
 
 
@@ -55,5 +73,6 @@ async def _unhandled(_: Request, exc: Exception) -> JSONResponse:
 
 def register_exception_handlers(app: FastAPI) -> None:
     app.add_exception_handler(NotFoundError, _not_found)
+    app.add_exception_handler(InvalidReferenceError, _invalid_reference)
     app.add_exception_handler(IntegrityError, _integrity_error)
     app.add_exception_handler(Exception, _unhandled)
