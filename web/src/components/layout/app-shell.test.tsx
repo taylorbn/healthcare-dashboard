@@ -26,7 +26,7 @@ describe('app shell', () => {
     )
     const breadcrumbs = screen.getByRole('navigation', { name: 'breadcrumb' })
     expect(within(breadcrumbs).getByText('Patients')).toHaveAttribute('aria-current', 'page')
-    await waitFor(() => expect(document.title).toBe('Patients · CareView'))
+    await waitFor(() => expect(document.title).toBe('Patients · Patient Manager'))
   })
 
   it('navigates between sections from the sidebar', async () => {

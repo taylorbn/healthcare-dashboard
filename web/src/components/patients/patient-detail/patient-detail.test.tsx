@@ -31,7 +31,7 @@ describe('patient detail route', () => {
     const breadcrumbs = screen.getByRole('navigation', { name: 'breadcrumb' })
     expect(within(breadcrumbs).getByRole('link', { name: 'Patients' })).toBeInTheDocument()
     expect(within(breadcrumbs).getByText('Jane Doe')).toHaveAttribute('aria-current', 'page')
-    await waitFor(() => expect(document.title).toBe('Jane Doe · CareView'))
+    await waitFor(() => expect(document.title).toBe('Jane Doe · Patient Manager'))
   })
 
   it('treats a malformed id as not found, without calling the API', async () => {

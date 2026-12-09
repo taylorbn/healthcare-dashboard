@@ -45,7 +45,7 @@ describe('dashboard', () => {
       expect(within(tiles).getByText(label).closest('[data-slot="card"]')).toHaveTextContent(value)
     }
     expect(within(tiles).getByText('of 12 total')).toBeInTheDocument()
-    await waitFor(() => expect(document.title).toBe('Dashboard · CareView'))
+    await waitFor(() => expect(document.title).toBe('Dashboard · Patient Manager'))
   })
 
   it('links a status tile to the filtered patient list', async () => {
