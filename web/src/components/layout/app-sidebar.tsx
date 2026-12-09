@@ -48,26 +48,28 @@ export function AppSidebar() {
 
       <SidebarContent>
         <SidebarGroup>
-          <SidebarMenu>
-            {NAV_ITEMS.map(({ label, to, icon: Icon, matchNested }) => {
-              const isActive = Boolean(matchRoute({ to, fuzzy: matchNested }))
-              return (
-                <SidebarMenuItem key={to}>
-                  <SidebarMenuButton
-                    asChild
-                    isActive={isActive}
-                    tooltip={label}
-                    className="data-[active=true]:bg-brand/10 data-[active=true]:text-brand"
-                  >
-                    <Link to={to} aria-current={isActive ? 'page' : undefined}>
-                      <Icon />
-                      <span>{label}</span>
-                    </Link>
-                  </SidebarMenuButton>
-                </SidebarMenuItem>
-              )
-            })}
-          </SidebarMenu>
+          <nav aria-label="Main">
+            <SidebarMenu>
+              {NAV_ITEMS.map(({ label, to, icon: Icon, matchNested }) => {
+                const isActive = Boolean(matchRoute({ to, fuzzy: matchNested }))
+                return (
+                  <SidebarMenuItem key={to}>
+                    <SidebarMenuButton
+                      asChild
+                      isActive={isActive}
+                      tooltip={label}
+                      className="data-[active=true]:bg-brand/10 data-[active=true]:text-brand"
+                    >
+                      <Link to={to} aria-current={isActive ? 'page' : undefined}>
+                        <Icon />
+                        <span>{label}</span>
+                      </Link>
+                    </SidebarMenuButton>
+                  </SidebarMenuItem>
+                )
+              })}
+            </SidebarMenu>
+          </nav>
         </SidebarGroup>
       </SidebarContent>
 
