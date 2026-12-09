@@ -1,11 +1,17 @@
 import uuid
 from typing import Annotated
 
-from fastapi import APIRouter, Query
+from fastapi import APIRouter, Query, Request, Response, status
 
 from healthcare_dashboard.routes.deps import DbSession
 from healthcare_dashboard.schemas.common import ErrorResponse
-from healthcare_dashboard.schemas.patient import PatientDetail, PatientListParams, PatientPage
+from healthcare_dashboard.schemas.patient import (
+    PatientCreate,
+    PatientDetail,
+    PatientListParams,
+    PatientPage,
+    PatientUpdate,
+)
 from healthcare_dashboard.services import patients as service
 
 router = APIRouter(prefix="/patients", tags=["patients"])
@@ -37,3 +43,47 @@ async def get_patient(db: DbSession, patient_id: uuid.UUID) -> PatientDetail:
     Soft-deleted patients return 404.
     """
     return await service.get_patient(db, patient_id)
+
+
+@router.post("", status_code=status.HTTP_201_CREATED, summary="Create a patient")
+async def create_patient(
+    db: DbSession, body: PatientCreate, request: Request, response: Response
+) -> PatientDetail:
+    """Create a patient. The MRN is assigned by the server.
+
+    Returns the created patient, with its URL in the `Location` header.
+    Phone numbers are normalized to `(XXX) XXX-XXXX`; duplicate conditions
+    or allergies (case-insensitive) are collapsed.
+    """
+    patient = await service.create_patient(db, body)
+    response.headers["Location"] = request.app.url_path_for("get_patient", patient_id=patient.id)
+    return patient
+
+
+@router.put("/{patient_id}", summary="Replace a patient", responses=_NOT_FOUND)
+async def update_patient(
+    db: DbSession, patient_id: uuid.UUID, body: PatientUpdate
+) -> PatientDetail:
+    """Full replacement: every field is required, as for create.
+
+    Conditions and allergies are replaced as lists. Entries that survive
+    (compared case-insensitively) keep their ids; removed entries are
+    deleted. Soft-deleted patients return 404.
+    """
+    return await service.update_patient(db, patient_id, body)
+
+
+@router.delete(
+    "/{patient_id}",
+    status_code=status.HTTP_204_NO_CONTENT,
+    summary="Delete a patient",
+    responses=_NOT_FOUND,
+)
+async def delete_patient(db: DbSession, patient_id: uuid.UUID) -> None:
+    """Soft delete: the patient disappears from every endpoint, but the
+    record is retained.
+
+    Deleting an already-deleted patient returns 404, consistent with GET:
+    from the API's point of view the resource no longer exists.
+    """
+    await service.soft_delete_patient(db, patient_id)

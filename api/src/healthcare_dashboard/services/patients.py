@@ -8,17 +8,19 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
 from healthcare_dashboard.core.errors import NotFoundError
-from healthcare_dashboard.models import Appointment, Patient
+from healthcare_dashboard.models import Allergy, Appointment, Condition, Patient
 from healthcare_dashboard.models.appointment import AppointmentStatus
 from healthcare_dashboard.schemas.patient import (
     AllergyRead,
     ConditionRead,
+    PatientCreate,
     PatientDetail,
     PatientListItem,
     PatientListParams,
     PatientPage,
     PatientRead,
     PatientSort,
+    PatientUpdate,
     SortOrder,
 )
 
@@ -148,3 +150,73 @@ async def get_patient(db: AsyncSession, patient_id: uuid.UUID) -> PatientDetail:
 
 def _label_key(item: ConditionRead | AllergyRead) -> str:
     return item.label.casefold()
+
+
+_LIST_FIELDS = {"conditions", "allergies"}
+
+
+async def create_patient(db: AsyncSession, data: PatientCreate) -> PatientDetail:
+    patient = Patient(**data.model_dump(exclude=_LIST_FIELDS))
+    patient.conditions = [Condition(label=label) for label in data.conditions]
+    patient.allergies = [Allergy(label=label) for label in data.allergies]
+    db.add(patient)
+    await db.commit()
+    return await get_patient(db, patient.id)
+
+
+async def update_patient(
+    db: AsyncSession, patient_id: uuid.UUID, data: PatientUpdate
+) -> PatientDetail:
+    """Full replacement of the patient's editable fields (PUT semantics)."""
+    patient = await _load_for_write(db, patient_id, with_lists=True)
+    for field, value in data.model_dump(exclude=_LIST_FIELDS).items():
+        setattr(patient, field, value)
+    _reconcile_labels(patient.conditions, data.conditions, Condition)
+    _reconcile_labels(patient.allergies, data.allergies, Allergy)
+    # Bump even when only conditions/allergies changed: those are part of
+    # the patient record, but live in child tables the ORM's onupdate on
+    # `patients` wouldn't see.
+    patient.updated_at = func.now()
+    await db.commit()
+    return await get_patient(db, patient_id)
+
+
+async def soft_delete_patient(db: AsyncSession, patient_id: uuid.UUID) -> None:
+    """Hide the patient from every read; the row and its children are kept."""
+    patient = await _load_for_write(db, patient_id)
+    patient.deleted_at = func.now()
+    await db.commit()
+
+
+async def _load_for_write(
+    db: AsyncSession, patient_id: uuid.UUID, *, with_lists: bool = False
+) -> Patient:
+    stmt = select(Patient).where(Patient.id == patient_id, _not_deleted)
+    if with_lists:
+        stmt = stmt.options(selectinload(Patient.conditions), selectinload(Patient.allergies))
+    patient = await db.scalar(stmt)
+    if patient is None:
+        raise NotFoundError("patient", patient_id)
+    return patient
+
+
+def _reconcile_labels(
+    rows: list[Condition] | list[Allergy],
+    labels: list[str],
+    make: type[Condition] | type[Allergy],
+) -> None:
+    """Make `rows` match `labels`, compared case-insensitively.
+
+    Rows whose label survives keep their id and created_at (a spelling change
+    such as "asthma" -> "Asthma" updates the label in place); removed rows
+    are deleted by the relationship's delete-orphan cascade; new labels are
+    inserted. Clearing and re-inserting instead would churn ids on every save.
+    """
+    wanted = {label.casefold(): label for label in labels}
+    for row in list(rows):
+        label = wanted.pop(row.label.casefold(), None)
+        if label is None:
+            rows.remove(row)  # type: ignore[arg-type]
+        else:
+            row.label = label
+    rows.extend(make(label=label) for label in wanted.values())  # type: ignore[misc]
