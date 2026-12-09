@@ -19,7 +19,7 @@ Developing without containers requires [uv](https://docs.astral.sh/uv/) and Node
 
 ```sh
 git clone https://github.com/taylorbn/healthcare-dashboard.git
-cd healthcare_dashboard
+cd healthcare-dashboard
 make up
 ```
 
