@@ -12,7 +12,8 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as PatientsRouteRouteImport } from './routes/patients/route'
 import { Route as PatientsIndexRouteImport } from './routes/patients/index'
-import { Route as PatientsPatientIdRouteImport } from './routes/patients/$patientId'
+import { Route as PatientsPatientIdRouteRouteImport } from './routes/patients/$patientId/route'
+import { Route as PatientsPatientIdIndexRouteImport } from './routes/patients/$patientId/index'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -29,36 +30,54 @@ const PatientsIndexRoute = PatientsIndexRouteImport.update({
   path: '/',
   getParentRoute: () => PatientsRouteRoute,
 } as any)
-const PatientsPatientIdRoute = PatientsPatientIdRouteImport.update({
+const PatientsPatientIdRouteRoute = PatientsPatientIdRouteRouteImport.update({
   id: '/$patientId',
   path: '/$patientId',
   getParentRoute: () => PatientsRouteRoute,
+} as any)
+const PatientsPatientIdIndexRoute = PatientsPatientIdIndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => PatientsPatientIdRouteRoute,
 } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/patients': typeof PatientsRouteRouteWithChildren
-  '/patients/$patientId': typeof PatientsPatientIdRoute
+  '/patients/$patientId': typeof PatientsPatientIdRouteRouteWithChildren
   '/patients/': typeof PatientsIndexRoute
+  '/patients/$patientId/': typeof PatientsPatientIdIndexRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
-  '/patients/$patientId': typeof PatientsPatientIdRoute
   '/patients': typeof PatientsIndexRoute
+  '/patients/$patientId': typeof PatientsPatientIdIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/patients': typeof PatientsRouteRouteWithChildren
-  '/patients/$patientId': typeof PatientsPatientIdRoute
+  '/patients/$patientId': typeof PatientsPatientIdRouteRouteWithChildren
   '/patients/': typeof PatientsIndexRoute
+  '/patients/$patientId/': typeof PatientsPatientIdIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/patients' | '/patients/$patientId' | '/patients/'
+  fullPaths:
+    | '/'
+    | '/patients'
+    | '/patients/$patientId'
+    | '/patients/'
+    | '/patients/$patientId/'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/patients/$patientId' | '/patients'
-  id: '__root__' | '/' | '/patients' | '/patients/$patientId' | '/patients/'
+  to: '/' | '/patients' | '/patients/$patientId'
+  id:
+    | '__root__'
+    | '/'
+    | '/patients'
+    | '/patients/$patientId'
+    | '/patients/'
+    | '/patients/$patientId/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -93,19 +112,40 @@ declare module '@tanstack/react-router' {
       id: '/patients/$patientId'
       path: '/$patientId'
       fullPath: '/patients/$patientId'
-      preLoaderRoute: typeof PatientsPatientIdRouteImport
+      preLoaderRoute: typeof PatientsPatientIdRouteRouteImport
       parentRoute: typeof PatientsRouteRoute
+    }
+    '/patients/$patientId/': {
+      id: '/patients/$patientId/'
+      path: '/'
+      fullPath: '/patients/$patientId/'
+      preLoaderRoute: typeof PatientsPatientIdIndexRouteImport
+      parentRoute: typeof PatientsPatientIdRouteRoute
     }
   }
 }
 
+interface PatientsPatientIdRouteRouteChildren {
+  PatientsPatientIdIndexRoute: typeof PatientsPatientIdIndexRoute
+}
+
+const PatientsPatientIdRouteRouteChildren: PatientsPatientIdRouteRouteChildren =
+  {
+    PatientsPatientIdIndexRoute: PatientsPatientIdIndexRoute,
+  }
+
+const PatientsPatientIdRouteRouteWithChildren =
+  PatientsPatientIdRouteRoute._addFileChildren(
+    PatientsPatientIdRouteRouteChildren,
+  )
+
 interface PatientsRouteRouteChildren {
-  PatientsPatientIdRoute: typeof PatientsPatientIdRoute
+  PatientsPatientIdRouteRoute: typeof PatientsPatientIdRouteRouteWithChildren
   PatientsIndexRoute: typeof PatientsIndexRoute
 }
 
 const PatientsRouteRouteChildren: PatientsRouteRouteChildren = {
-  PatientsPatientIdRoute: PatientsPatientIdRoute,
+  PatientsPatientIdRouteRoute: PatientsPatientIdRouteRouteWithChildren,
   PatientsIndexRoute: PatientsIndexRoute,
 }
 
