@@ -1,6 +1,7 @@
-import { keepPreviousData, queryOptions } from '@tanstack/react-query'
+import { keepPreviousData, queryOptions, useMutation, useQueryClient } from '@tanstack/react-query'
 
 import { apiClient } from './client'
+import { dashboardKeys } from './dashboard'
 import { unwrap } from './errors'
 import type { components, paths } from './schema'
 
@@ -48,5 +49,34 @@ export function patientQueryOptions(id: string) {
       unwrap(
         apiClient.GET('/patients/{patient_id}', { params: { path: { patient_id: id } }, signal }),
       ),
+  })
+}
+
+/**
+ * After a patient is saved: show the saved record straight away (no refetch
+ * flash on the detail page), and refresh what it feeds: list rows (name,
+ * status, order), dashboard counts, and the patient's summary.
+ */
+function useApplySavedPatient() {
+  const queryClient = useQueryClient()
+  return (patient: PatientDetail) => {
+    queryClient.setQueryData(patientKeys.detail(patient.id), patient)
+    return Promise.all([
+      queryClient.invalidateQueries({ queryKey: patientKeys.lists() }),
+      queryClient.invalidateQueries({ queryKey: dashboardKeys.all }),
+      queryClient.invalidateQueries({ queryKey: patientKeys.summary(patient.id) }),
+    ])
+  }
+}
+
+// No onError toasts and no retries: the form shows failures next to the
+// unsaved values, and re-sending a create that may have reached the server
+// could duplicate the patient.
+
+export function useCreatePatient() {
+  const applySaved = useApplySavedPatient()
+  return useMutation({
+    mutationFn: (body: PatientWrite) => unwrap(apiClient.POST('/patients', { body })),
+    onSuccess: applySaved,
   })
 }

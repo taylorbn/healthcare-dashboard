@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
-import { getRouteApi } from '@tanstack/react-router'
-import { SearchX, Users } from 'lucide-react'
+import { getRouteApi, Link } from '@tanstack/react-router'
+import { SearchX, UserPlus, Users } from 'lucide-react'
 import { useEffect } from 'react'
 
 import { EmptyState } from '@/components/common/empty-state'
@@ -76,6 +76,14 @@ export function PatientList() {
     <>
       <PageHeader
         title="Patients"
+        actions={
+          <Button asChild>
+            <Link to="/patients/new">
+              <UserPlus aria-hidden />
+              New patient
+            </Link>
+          </Button>
+        }
         description={<span aria-live="polite">{data ? summarize(data.total, search) : ' '}</span>}
       />
 
