@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { ApiError, isNotFound, unwrap } from './errors'
+import { ApiError, isNotFound, unwrap, validationIssues } from './errors'
 
 function result<T>(status: number, body: { data?: T; error?: unknown }) {
   return Promise.resolve({ ...body, response: new Response(null, { status }) })
@@ -49,5 +49,24 @@ describe('isNotFound', () => {
     expect(isNotFound(new ApiError(404, 'x'))).toBe(true)
     expect(isNotFound(new ApiError(500, 'x'))).toBe(false)
     expect(isNotFound(new Error('x'))).toBe(false)
+  })
+})
+
+describe('validationIssues', () => {
+  const detail = [{ loc: ['body', 'phone'], msg: 'bad', type: 'value_error' }]
+
+  it("returns a 422's field issues", () => {
+    expect(validationIssues(new ApiError(422, 'invalid', { detail }))).toEqual(detail)
+  })
+
+  it('ignores malformed entries', () => {
+    const body = { detail: [...detail, { msg: 'no loc' }, 'text'] }
+    expect(validationIssues(new ApiError(422, 'invalid', body))).toEqual(detail)
+  })
+
+  it('returns [] for other errors', () => {
+    expect(validationIssues(new ApiError(400, 'bad', { detail }))).toEqual([])
+    expect(validationIssues(new ApiError(422, 'invalid', { detail: 'text' }))).toEqual([])
+    expect(validationIssues(new Error('boom'))).toEqual([])
   })
 })

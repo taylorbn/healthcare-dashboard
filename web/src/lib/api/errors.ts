@@ -28,6 +28,33 @@ function messageFrom(body: unknown): string {
   return 'Request failed'
 }
 
+/** One entry of a FastAPI 422 body: where (`loc`) and what (`type`, `msg`). */
+export interface ValidationIssue {
+  loc: (string | number)[]
+  msg: string
+  type: string
+  input?: unknown
+  ctx?: Record<string, unknown>
+}
+
+function isValidationIssue(value: unknown): value is ValidationIssue {
+  const issue = value as Partial<ValidationIssue> | null
+  return (
+    typeof issue === 'object' &&
+    issue !== null &&
+    Array.isArray(issue.loc) &&
+    typeof issue.msg === 'string' &&
+    typeof issue.type === 'string'
+  )
+}
+
+/** The field-level issues of a 422, or `[]` for any other error. */
+export function validationIssues(error: unknown): ValidationIssue[] {
+  if (!(error instanceof ApiError) || error.status !== 422) return []
+  const detail = (error.body as { detail?: unknown } | undefined)?.detail
+  return Array.isArray(detail) ? detail.filter(isValidationIssue) : []
+}
+
 interface FetchResult<T> {
   data?: T
   error?: unknown

@@ -8,6 +8,9 @@ export type PatientListParams = NonNullable<paths['/patients']['get']['parameter
 export type PatientListItem = components['schemas']['PatientListItem']
 export type PatientDetail = components['schemas']['PatientDetail']
 export type PatientStatus = components['schemas']['PatientStatus']
+export type PatientWrite = components['schemas']['PatientWrite']
+export type BloodType = components['schemas']['BloodType']
+export type USState = components['schemas']['USState']
 export type PatientSort = components['schemas']['PatientSort']
 export type SortOrder = components['schemas']['SortOrder']
 
